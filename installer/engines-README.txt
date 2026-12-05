@@ -6,7 +6,9 @@ XHTI Fetch 自带的下载内核
 
 yt-dlp       Unlicense      https://github.com/yt-dlp/yt-dlp
 lux          MIT            https://github.com/iawia002/lux
-aria2        GPL-2.0        https://github.com/aria2/aria2
-FFmpeg       LGPL-2.1       https://ffmpeg.org  （构建来自 https://github.com/BtbN/FFmpeg-Builds，lgpl-shared）
+aria2        GPL-2.0        https://github.com/aria2/aria2  （仅 Windows 版自带）
+FFmpeg       https://ffmpeg.org
+             Windows / Linux：LGPL-2.1，构建来自 https://github.com/BtbN/FFmpeg-Builds
+             macOS：GPL-3.0，构建来自 https://github.com/eugeneware/ffmpeg-static
 
 在 XHTI Fetch「设置 → 内核」里点「更新」，新版会装到用户数据目录并优先使用。

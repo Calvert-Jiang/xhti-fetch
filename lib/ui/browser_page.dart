@@ -288,7 +288,22 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
         Expanded(
           child: Row(
             children: [
-              Expanded(child: _started ? _webView() : _startPage()),
+              Expanded(
+                child: !_started
+                    ? _startPage()
+                    // Windows 的网页画面是一帧帧截下来再贴进程序的，藏在后台也一直在截，很吃电脑；
+                    // 所以离开浏览器页就关掉网页，回来再按原网址打开（登录状态还在）喵～
+                    : Platform.isWindows
+                        ? ValueListenableBuilder<int>(
+                            valueListenable: Shell.index,
+                            builder: (context, i, _) {
+                              if (i == 1) return _webView();
+                              _web = null;
+                              return const SizedBox.shrink();
+                            },
+                          )
+                        : _webView(),
+              ),
               if (_showPanel) _sniffPanel(),
             ],
           ),

@@ -12,7 +12,20 @@
   </header>
 
   <section id="offline" class="offline" hidden>
-    <p>XHTI Fetch 没有打开</p>
+    <p id="offlineText">XHTI Fetch 没有打开</p>
+  </section>
+
+  <section id="pair" class="pairing" hidden>
+    <p id="pairText">第一次使用，先和 XHTI Fetch 配对</p>
+    <button id="pairBtn" class="primary">配对</button>
+    <form id="codeForm" hidden>
+      <input id="code" class="code" inputmode="numeric" autocomplete="off" maxlength="7"
+             placeholder="000 000" aria-label="配对码">
+      <div class="row">
+        <button type="button" id="restart" class="ghost">重新获取</button>
+        <button type="submit" id="confirm" class="primary">确定</button>
+      </div>
+    </form>
   </section>
 
   <main id="main">

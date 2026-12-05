@@ -38,6 +38,25 @@ header img { border-radius: 5px; }
 .status.on { background: var(--green); }
 
 .offline { padding: 28px 14px; text-align: center; color: var(--mute); }
+.pairing { padding: 22px 14px 18px; text-align: center; color: var(--mute); }
+.pairing p { margin: 0 0 14px; }
+.pairing > .primary { width: 100%; }
+.code {
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--navy);
+  font: 600 24px/1.2 var(--sans);
+  letter-spacing: 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.code:focus { outline: 2px solid #D9B77E; outline-offset: 1px; border-color: transparent; }
+.code.bad { border-color: var(--red); }
 .offline p { margin: 0; }
 
 main { padding: 14px; }

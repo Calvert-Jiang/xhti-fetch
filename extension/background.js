@@ -83,6 +83,7 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 async function flash(tabId, ok) {
+  // 没配对或失败时显示「!」，点开插件就能看到原因喵～
   try {
     await chrome.action.setBadgeBackgroundColor({ tabId, color: ok ? '#2E7D57' : '#B4443C' });
     await chrome.action.setBadgeText({ tabId, text: ok ? '✓' : '!' });

@@ -5,17 +5,36 @@ const PORTS = [47811, 47812, 47813];
 
 let cachedPort = null;
 
-/** 找到正在运行的 XHTI Fetch，返回端口；没开就返回 null 喵～ */
+// 配对后程序发的密钥，存在插件自己的存储里喵～
+async function getToken() {
+  return (await chrome.storage.local.get('token')).token || '';
+}
+
+function headers(token, json = false) {
+  const h = { 'X-XHTI-Fetch': '1' };
+  if (token) h['X-XHTI-Token'] = token;
+  if (json) h['Content-Type'] = 'application/json';
+  return h;
+}
+
+/** 找到正在运行的 XHTI Fetch：返回 { port, paired }；没开就返回 null 喵～ */
 export async function findApp() {
+  const token = await getToken();
   const tryPorts = cachedPort ? [cachedPort, ...PORTS.filter((p) => p !== cachedPort)] : PORTS;
   for (const port of tryPorts) {
     try {
-      const r = await fetch(`http://127.0.0.1:${port}/ping`, { signal: AbortSignal.timeout(800) });
+      const r = await fetch(`http://127.0.0.1:${port}/ping`, {
+        headers: headers(token),
+        signal: AbortSignal.timeout(800),
+      });
       if (!r.ok) continue;
       const j = await r.json();
       if (j.app === 'XHTI Fetch') {
         cachedPort = port;
-        return port;
+        // 程序那边取消了配对，旧密钥就没用了喵～
+        if (token && !j.paired) await chrome.storage.local.remove('token');
+        // 0.1.2 及更早的程序还不会配对，ping 里没有 paired 字段喵～
+        return { port, paired: !!j.paired, old: !('paired' in j), version: j.version || '' };
       }
     } catch (_) {}
   }
@@ -23,17 +42,48 @@ export async function findApp() {
   return null;
 }
 
-async function post(path, body) {
-  const port = await findApp();
-  if (!port) throw new Error('没有找到 XHTI Fetch，请先打开它');
-  const r = await fetch(`http://127.0.0.1:${port}${path}`, {
+async function post(path, body, { needPair = true, timeout = 15000 } = {}) {
+  const app = await findApp();
+  if (!app) throw new Error('XHTI Fetch 没有打开');
+  if (app.old) throw new Error('XHTI Fetch 版本太旧，请更新');
+  if (needPair && !app.paired) throw new Error('还没配对');
+  const r = await fetch(`http://127.0.0.1:${app.port}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: headers(await getToken(), true),
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeout),
   });
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401) await chrome.storage.local.remove('token');
   if (!r.ok || j.ok === false) throw new Error(j.error || `出错了（${r.status}）`);
   return j;
+}
+
+/** 配对第一步：程序弹窗显示 6 位配对码；记下这次配对的编号，弹窗关了再打开还能接着输喵～ */
+export async function startPair() {
+  const browser = /Edg\//.test(navigator.userAgent) ? 'Edge' : 'Chrome';
+  const j = await post('/pair', { browser }, { needPair: false });
+  await chrome.storage.local.set({ pending: { id: j.id, time: Date.now() } });
+}
+
+/** 还在等输入的配对（3 分钟内有效）喵～ */
+export async function pendingPair() {
+  const p = (await chrome.storage.local.get('pending')).pending;
+  return p && Date.now() - p.time < 3 * 60 * 1000 ? p : null;
+}
+
+/** 配对第二步：输入程序里显示的配对码，对了就拿到密钥喵～ */
+export async function confirmPair(code) {
+  const p = await pendingPair();
+  if (!p) throw new Error('配对已失效，请重新点「配对」');
+  try {
+    const j = await post('/pair/confirm', { id: p.id, code }, { needPair: false });
+    await chrome.storage.local.set({ token: j.token });
+    await chrome.storage.local.remove('pending');
+  } catch (e) {
+    if (/失效|太多/.test(e.message)) await chrome.storage.local.remove('pending');
+    throw e;
+  }
 }
 
 /** 下载一个网页地址（程序自动选内核、自动用已保存的账号）喵～ */

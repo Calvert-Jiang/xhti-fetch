@@ -61,6 +61,10 @@ class EngineManager extends ChangeNotifier {
   List<String> get _searchDirs {
     final env = Platform.environment['PATH'] ?? '';
     final dirs = env.split(Platform.isWindows ? ';' : ':').where((d) => d.isNotEmpty).toList();
+    if (Platform.isLinux) {
+      final home = Platform.environment['HOME'];
+      dirs.addAll(['/usr/local/bin', '/usr/bin', if (home != null) p.join(home, '.local', 'bin')]);
+    }
     if (Platform.isMacOS) {
       dirs.addAll(['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin']);
       final home = Platform.environment['HOME'];
@@ -107,13 +111,35 @@ class EngineManager extends ChangeNotifier {
   /// 第一次检测完成（任务开始前等它，界面不用等）喵～
   Future<void> get ready => _firstCheck ??= refresh();
 
+  /// 上次查到的版本：文件没变就不再运行它喵～
+  /// yt-dlp、gallery-dl 在 Windows 上每次运行都要先解压几十 MB、再被杀毒软件扫一遍，
+  /// 每次打开程序都同时跑一遍会让电脑卡好一阵喵～
+  Map<String, dynamic> _cache = {};
+  File get _cacheFile => File(p.join(AppPaths.root.path, 'engines_cache.json'));
+
+  bool _unquarantined = false;
+
   Future<void> refresh() async {
-    final futures = <Future>[];
-    for (final e in allEngines) {
-      futures.add(_check(e.id, e.binaryName, e.altNames, e.versionArgs));
+    // 从网上下的 dmg 里拷出来的程序带着「隔离」标记，自带的内核会被 macOS 拦住；第一次检测前去掉喵～
+    if (Platform.isMacOS && !_unquarantined && Directory(bundledEnginesDir).existsSync()) {
+      _unquarantined = true;
+      try {
+        await Process.run('xattr', ['-dr', 'com.apple.quarantine', bundledEnginesDir]);
+      } catch (_) {}
     }
-    futures.add(_check('ffmpeg', 'ffmpeg', const [], const ['-version']));
-    await Future.wait(futures);
+    if (_cache.isEmpty && _cacheFile.existsSync()) {
+      try {
+        _cache = Map<String, dynamic>.from(jsonDecode(await _cacheFile.readAsString()));
+      } catch (_) {}
+    }
+    // 一个一个查，不同时开一堆进程喵～
+    for (final e in allEngines) {
+      await _check(e.id, e.binaryName, e.altNames, e.versionArgs);
+    }
+    await _check('ffmpeg', 'ffmpeg', const [], const ['-version']);
+    try {
+      await writeJsonAtomic(_cacheFile, jsonEncode(_cache));
+    } catch (_) {}
     notifyListeners();
   }
 
@@ -124,6 +150,13 @@ class EngineManager extends ChangeNotifier {
     s.bundled = s.path != null && p.isWithin(bundledEnginesDir, s.path!);
     s.version = null;
     if (s.path == null) return;
+    final stat = File(s.path!).statSync();
+    final sig = '${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+    final hit = _cache[s.path!];
+    if (hit is Map && hit['sig'] == sig && hit['version'] is String) {
+      s.version = hit['version'];
+      return;
+    }
     try {
       final r = await Process.run(s.path!, vArgs,
               stdoutEncoding: const Utf8Codec(allowMalformed: true),
@@ -131,8 +164,10 @@ class EngineManager extends ChangeNotifier {
           .timeout(const Duration(seconds: 20));
       final out = '${r.stdout}\n${r.stderr}'.trim();
       s.version = _shortVersion(id, out);
+      _cache[s.path!] = {'sig': sig, 'version': s.version};
     } catch (e) {
       s.version = '无法运行';
+      _cache.remove(s.path!);
     }
   }
 
@@ -158,9 +193,17 @@ class EngineManager extends ChangeNotifier {
   }
 
   String installHint(String id) => switch (id) {
-        'ffmpeg' => Platform.isMacOS ? '在终端运行：brew install ffmpeg' : '',
-        'aria2' => Platform.isMacOS ? '在终端运行：brew install aria2' : '',
-        'gallerydl' => Platform.isMacOS ? '在终端运行：pip3 install -U gallery-dl' : '',
+        'ffmpeg' => Platform.isMacOS
+            ? '在终端运行：brew install ffmpeg'
+            : Platform.isLinux
+                ? '用系统的软件包管理器安装 ffmpeg'
+                : '',
+        'aria2' => Platform.isMacOS
+            ? '在终端运行：brew install aria2'
+            : Platform.isLinux
+                ? '用系统的软件包管理器安装 aria2'
+                : '',
+        'gallerydl' => Platform.isWindows ? '' : '在终端运行：pip3 install -U gallery-dl',
         _ => '',
       };
 

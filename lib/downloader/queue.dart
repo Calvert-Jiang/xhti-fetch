@@ -131,6 +131,15 @@ class DownloadQueue extends ChangeNotifier {
     _changed(persist: true);
   }
 
+  /// 程序退出前调用：结束所有下载进程，并马上存一次任务列表喵～
+  /// 没下完的任务下次打开会显示「点重试继续」，已下的部分大多能续传喵～
+  Future<void> stopAll() async {
+    _saveTimer?.cancel();
+    await _save();
+    await Future.wait(_procs.values.toList().map(_killTree))
+        .timeout(const Duration(seconds: 3), onTimeout: () => []);
+  }
+
   Future<void> _killTree(Process proc) async {
     try {
       if (Platform.isWindows) {

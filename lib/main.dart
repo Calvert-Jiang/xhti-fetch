@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse, FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'app_state.dart';
+import 'core/bridge.dart';
 import 'core/paths.dart';
 import 'core/theme.dart';
 import 'ui/browser_page.dart';
@@ -13,6 +16,7 @@ import 'ui/settings_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await windowManager.ensureInitialized();
   await AppPaths.init();
   await App.init();
   await initWebViewEnvironment();
@@ -28,12 +32,17 @@ class FetchApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         scaffoldMessengerKey: messengerKey,
+        navigatorKey: navigatorKey,
         home: const Shell(),
       );
 }
 
 /// 不在页面里也能弹提示（浏览器插件发来任务时用）喵～
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
+final navigatorKey = GlobalKey<NavigatorState>();
+
+/// Linux 上没有可用的网页组件，不显示内置浏览器喵～
+bool get hasBrowser => !Platform.isLinux;
 
 /// macOS 标题栏是透明的，内容要给左上角的红绿灯留位置喵～
 double get titleBarInset => Platform.isMacOS ? 28 : 0;
@@ -59,11 +68,19 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   final _pages = const [DownloadPage(), BrowserPage(), SettingsPage()];
   StreamSubscription<String>? _bridgeSub;
+  late final AppLifecycleListener _life;
 
   @override
   void initState() {
     super.initState();
+    // 关窗口时把还在跑的下载进程一起结束，不然它们会留在后台占着电脑喵～
+    _life = AppLifecycleListener(onExitRequested: () async {
+      await App.queue.stopAll();
+      return AppExitResponse.exit;
+    });
     // 插件发来下载任务时切到下载页并提示喵～
+    // 插件请求配对：弹窗显示配对码，插件里输对了弹窗自己关掉喵～
+    App.bridge.pairing.addListener(_onPairing);
     _bridgeSub = App.bridge.events.stream.listen((msg) {
       if (msg == '已添加') Shell.index.value = 0;
       messengerKey.currentState
@@ -72,9 +89,65 @@ class _ShellState extends State<Shell> {
     });
   }
 
+  bool _codeShown = false;
+
+  Future<void> _onPairing() async {
+    final req = App.bridge.pairing.value;
+    final ctx = navigatorKey.currentContext;
+    if (req == null) {
+      if (_codeShown && ctx != null) Navigator.of(ctx).pop();
+      return;
+    }
+    if (_codeShown || ctx == null) return; // 已经在显示了，新的码会自动刷新喵～
+    // 程序可能在后台或最小化，先把窗口拿到最前面，不然看不到配对码喵～
+    try {
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (_) {}
+    if (!ctx.mounted) return;
+    _codeShown = true;
+    await showDialog<void>(
+      context: ctx,
+      barrierDismissible: false,
+      builder: (c) => ValueListenableBuilder<PairRequest?>(
+        valueListenable: App.bridge.pairing,
+        builder: (c, r, _) {
+          final code = r?.code ?? req.code;
+          return AlertDialog(
+            title: const Text('配对浏览器插件'),
+            content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('在 ${r?.browser ?? req.browser} 的 XHTI Fetch 插件里输入：',
+                  style: const TextStyle(color: XColors.textMuted, fontSize: 14)),
+              const SizedBox(height: 18),
+              Center(
+                child: SelectableText(
+                  '${code.substring(0, 3)} ${code.substring(3)}',
+                  style: const TextStyle(
+                    fontSize: 38,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 6,
+                    color: XColors.navy,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+            ]),
+            actions: [
+              TextButton(onPressed: App.bridge.cancelPair, child: const Text('取消')),
+            ],
+          );
+        },
+      ),
+    );
+    _codeShown = false;
+  }
+
   @override
   void dispose() {
+    App.bridge.pairing.removeListener(_onPairing);
     _bridgeSub?.cancel();
+    _life.dispose();
     super.dispose();
   }
 
@@ -119,9 +192,20 @@ class _Rail extends StatelessWidget {
           ),
           const SizedBox(height: 26),
           _RailButton(icon: Icons.south_rounded, label: '下载', selected: current == 0, onTap: () => Shell.index.value = 0, badge: true),
-          _RailButton(icon: Icons.language_rounded, label: '浏览器', selected: current == 1, onTap: () => Shell.index.value = 1),
+          if (hasBrowser)
+            _RailButton(icon: Icons.language_rounded, label: '浏览器', selected: current == 1, onTap: () => Shell.index.value = 1),
           const Spacer(),
-          _RailButton(icon: Icons.tune_rounded, label: '设置', selected: current == 2, onTap: () => Shell.index.value = 2),
+          // 有新版本时设置图标上亮一个小点喵～
+          ListenableBuilder(
+            listenable: App.updater,
+            builder: (context, _) => _RailButton(
+              icon: Icons.tune_rounded,
+              label: '设置',
+              selected: current == 2,
+              onTap: () => Shell.index.value = 2,
+              dot: App.updater.hasUpdate,
+            ),
+          ),
           const SizedBox(height: 16),
         ],
       ),
@@ -136,6 +220,7 @@ class _RailButton extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.badge = false,
+    this.dot = false,
   });
 
   final IconData icon;
@@ -143,10 +228,12 @@ class _RailButton extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool badge;
+  final bool dot;
 
   @override
   Widget build(BuildContext context) {
     Widget iconW = Icon(icon, size: 21, color: selected ? XColors.navy : XColors.textMuted);
+    if (dot) iconW = Badge(smallSize: 7, backgroundColor: XColors.red, child: iconW);
     if (badge) {
       iconW = ListenableBuilder(
         listenable: App.queue,

@@ -1,0 +1,224 @@
+# 在 GitHub 的 Windows / Mac / Linux 机器上分别打包喵～
+# 为了省 Actions 额度，只在推送 v* 标签或手动点「Run workflow」时运行喵～
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: 3.47.8
+
+jobs:
+  # ───────────────────────── Windows ─────────────────────────
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Build
+        run: |
+          flutter pub get
+          flutter build windows --release
+
+      # 把常用内核直接放进安装包：yt-dlp、lux、aria2（多线程）、ffmpeg（合并音视频必需）喵～
+      # 都从各自官方发布页下载；用户点「更新」会装到数据目录，优先用新的喵～
+      - name: Bundle engines
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dst = "build/windows/x64/runner/Release/engines"
+          $tmp = "$env:RUNNER_TEMP/eng"
+          New-Item -ItemType Directory -Force $dst, $tmp | Out-Null
+          gh release download -R yt-dlp/yt-dlp -p yt-dlp.exe -D $dst
+          gh release download -R iawia002/lux -p "*_Windows_x86_64.zip" -D $tmp
+          gh release download -R aria2/aria2 -p "*-win-64bit-build*.zip" -D $tmp
+          gh release download latest -R BtbN/FFmpeg-Builds -p "ffmpeg-master-latest-win64-lgpl-shared.zip" -D $tmp
+          Get-ChildItem $tmp -Filter *.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath (Join-Path $tmp $_.BaseName) }
+          Copy-Item (Get-ChildItem $tmp -Recurse -Filter lux.exe | Select-Object -First 1).FullName $dst
+          Copy-Item (Get-ChildItem $tmp -Recurse -Filter aria2c.exe | Select-Object -First 1).FullName $dst
+          $ff = (Get-ChildItem $tmp -Recurse -Filter ffmpeg.exe | Select-Object -First 1).Directory.FullName
+          New-Item -ItemType Directory -Force "$dst/ffmpeg" | Out-Null
+          Copy-Item "$ff/*" "$dst/ffmpeg/" -Exclude ffplay.exe  # 播放器用不到，省 24 MB喵～
+          Copy-Item installer/engines-README.txt "$dst/README.txt"
+          Get-ChildItem $dst -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
+
+      - name: Read version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([\d.]+)').Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Zip (免安装版)
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "XHTI-Fetch-${{ steps.ver.outputs.version }}-windows-x64-portable.zip"
+
+      - name: Zip (浏览器插件)
+        shell: pwsh
+        run: Compress-Archive -Path extension/* -DestinationPath "XHTI-Fetch-${{ steps.ver.outputs.version }}-browser-extension.zip"
+
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ steps.ver.outputs.version }}" installer\xhti_fetch.iss
+          Move-Item installer\Output\*.exe .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            *.zip
+            *.exe
+
+  # ───────────────────────── macOS ─────────────────────────
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Build
+        run: |
+          flutter pub get
+          flutter build macos --release
+
+      # 内核都做成通用版（M 芯片和 Intel 都能跑）喵～
+      - name: Bundle engines
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          APP="build/macos/Build/Products/Release/XHTI Fetch.app"
+          DST="$APP/Contents/Resources/engines"
+          TMP="$RUNNER_TEMP/eng"
+          mkdir -p "$DST/ffmpeg" "$TMP"
+          gh release download -R yt-dlp/yt-dlp -p yt-dlp_macos -D "$TMP"
+          mv "$TMP/yt-dlp_macos" "$DST/yt-dlp"
+          gh release download -R iawia002/lux -p "*_Darwin_arm64.tar.gz" -p "*_Darwin_x86_64.tar.gz" -D "$TMP"
+          mkdir "$TMP/lux-arm" "$TMP/lux-x64"
+          tar -xzf "$TMP"/*_Darwin_arm64.tar.gz -C "$TMP/lux-arm"
+          tar -xzf "$TMP"/*_Darwin_x86_64.tar.gz -C "$TMP/lux-x64"
+          lipo -create "$TMP/lux-arm/lux" "$TMP/lux-x64/lux" -output "$DST/lux"
+          for b in ffmpeg ffprobe; do
+            for a in arm64 x64; do
+              gh release download b6.0 -R eugeneware/ffmpeg-static -p "$b-darwin-$a.gz" -D "$TMP"
+              gunzip "$TMP/$b-darwin-$a.gz"
+            done
+            lipo -create "$TMP/$b-darwin-arm64" "$TMP/$b-darwin-x64" -output "$DST/ffmpeg/$b"
+          done
+          cp installer/engines-README.txt "$DST/README.txt"
+          chmod +x "$DST/yt-dlp" "$DST/lux" "$DST"/ffmpeg/*
+          # 改过的程序要重新签名（自签名），不然 M 芯片的 Mac 不让运行喵～
+          for f in "$DST/yt-dlp" "$DST/lux" "$DST"/ffmpeg/*; do codesign --force --sign - "$f"; done
+          codesign --force --deep --sign - "$APP"
+          ls -la "$DST" "$DST/ffmpeg"
+
+      - name: Read version
+        id: ver
+        run: echo "version=$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')" >> "$GITHUB_OUTPUT"
+
+      - name: DMG
+        run: |
+          mkdir dmg
+          cp -R "build/macos/Build/Products/Release/XHTI Fetch.app" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "XHTI Fetch" -srcfolder dmg -ov -format UDZO \
+            "XHTI-Fetch-${{ steps.ver.outputs.version }}-macos-universal.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: '*.dmg'
+
+  # ───────────────────────── Linux ─────────────────────────
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Build
+        run: |
+          flutter pub get
+          flutter build linux --release
+
+      - name: Bundle engines
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          DST="build/linux/x64/release/bundle/engines"
+          TMP="$RUNNER_TEMP/eng"
+          mkdir -p "$DST/ffmpeg" "$TMP"
+          gh release download -R yt-dlp/yt-dlp -p yt-dlp_linux -D "$TMP"
+          mv "$TMP/yt-dlp_linux" "$DST/yt-dlp"
+          gh release download -R iawia002/lux -p "*_Linux_x86_64.tar.gz" -D "$TMP"
+          tar -xzf "$TMP"/*_Linux_x86_64.tar.gz -C "$TMP"
+          mv "$TMP/lux" "$DST/lux"
+          gh release download latest -R BtbN/FFmpeg-Builds -p "ffmpeg-master-latest-linux64-lgpl.tar.xz" -D "$TMP"
+          tar -xJf "$TMP"/ffmpeg-master-latest-linux64-lgpl.tar.xz -C "$TMP"
+          cp "$TMP"/ffmpeg-master-latest-linux64-lgpl/bin/ffmpeg "$TMP"/ffmpeg-master-latest-linux64-lgpl/bin/ffprobe "$DST/ffmpeg/"
+          cp installer/engines-README.txt "$DST/README.txt"
+          chmod +x "$DST/yt-dlp" "$DST/lux" "$DST"/ffmpeg/*
+          ls -la "$DST" "$DST/ffmpeg"
+
+      - name: Read version
+        id: ver
+        run: echo "version=$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')" >> "$GITHUB_OUTPUT"
+
+      - name: Tar
+        run: |
+          mv build/linux/x64/release/bundle "XHTI-Fetch"
+          tar -czf "XHTI-Fetch-${{ steps.ver.outputs.version }}-linux-x64.tar.gz" "XHTI-Fetch"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: '*.tar.gz'
+
+  # ───────────────────────── 发布 ─────────────────────────
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            *.zip
+            *.exe
+            *.dmg
+            *.tar.gz

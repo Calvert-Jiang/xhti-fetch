@@ -1,4 +1,4 @@
-import { findApp, sendMedia, sendPage, syncLogin } from './shared.js';
+import { confirmPair, findApp, pendingPair, sendMedia, sendPage, startPair, syncLogin } from './shared.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -42,12 +42,16 @@ async function main() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const isWeb = tab && /^https?:/.test(tab.url || '');
 
-  const port = await findApp();
-  $('status').classList.toggle('on', !!port);
-  $('status').title = port ? '已连接' : '未连接';
-  if (!port) {
-    $('offline').hidden = false;
-    $('main').hidden = true;
+  const app = await findApp();
+  $('status').classList.toggle('on', !!app?.paired);
+  $('status').title = app?.paired ? '已连接' : '未连接';
+  $('offline').hidden = !!app && !app.old;
+  if (app?.old) $('offlineText').textContent = `XHTI Fetch ${app.version} 太旧，请更新到最新版`;
+  $('pair').hidden = !app || app.old || app.paired;
+  $('main').hidden = !app?.paired;
+  if (!app || app.old) return;
+  if (!app.paired) {
+    setupPair();
     return;
   }
 
@@ -92,6 +96,58 @@ async function main() {
     li.append(kind, name, size, get);
     ul.append(li);
   }
+}
+
+// 配对：点「配对」→ XHTI Fetch 弹出 6 位配对码 → 在这里输入喵～
+// 切到程序看配对码时这个弹窗会被浏览器关掉，再点开插件会直接回到输入框喵～
+async function setupPair() {
+  const showInput = () => {
+    $('pairText').textContent = '输入 XHTI Fetch 里显示的配对码';
+    $('pairBtn').hidden = true;
+    $('codeForm').hidden = false;
+    $('code').focus();
+  };
+  const request = async () => {
+    $('pairBtn').disabled = $('restart').disabled = true;
+    try {
+      await startPair();
+      $('code').value = '';
+      showInput();
+    } catch (e) {
+      $('pairText').textContent = e.message || String(e);
+    } finally {
+      $('pairBtn').disabled = $('restart').disabled = false;
+    }
+  };
+  $('pairBtn').onclick = request;
+  $('restart').onclick = request;
+  $('code').oninput = () => {
+    const d = $('code').value.replace(/\D/g, '').slice(0, 6);
+    $('code').value = d.length > 3 ? `${d.slice(0, 3)} ${d.slice(3)}` : d;
+    $('code').classList.remove('bad');
+    if (d.length === 6) $('codeForm').requestSubmit();
+  };
+  $('codeForm').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const d = $('code').value.replace(/\D/g, '');
+    if (d.length !== 6) return;
+    $('confirm').disabled = true;
+    try {
+      await confirmPair(d);
+      location.reload();
+    } catch (e) {
+      $('code').classList.add('bad');
+      $('code').select();
+      $('pairText').textContent = e.message || String(e);
+      if (!(await pendingPair())) {
+        $('codeForm').hidden = true;
+        $('pairBtn').hidden = false;
+      }
+    } finally {
+      $('confirm').disabled = false;
+    }
+  };
+  if (await pendingPair()) showInput();
 }
 
 main();

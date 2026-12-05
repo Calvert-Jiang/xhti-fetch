@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
 import '../core/paths.dart';
 import '../core/theme.dart';
+import '../core/updater.dart';
 import '../downloader/models.dart';
 import '../main.dart';
 import 'accounts_page.dart';
@@ -194,21 +195,68 @@ class _GeneralState extends State<_General> {
               const Divider(),
               ListenableBuilder(
                 listenable: App.bridge,
-                builder: (context, _) => row(
-                  '浏览器插件',
-                  App.bridge.running ? null : '本机端口 47811～47813 都被占用，插件连不上',
-                  TextButton(
-                    onPressed: () => launchUrl(Uri.parse(
-                        'https://github.com/Calvert-Jiang/xhti-fetch#%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8F%92%E4%BB%B6')),
-                    child: const Text('安装方法'),
-                  ),
-                ),
+                builder: (context, _) {
+                  final b = App.bridge;
+                  return Column(children: [
+                    row(
+                      '浏览器插件',
+                      !b.running
+                          ? '本机端口 47811～47813 都被占用，插件连不上'
+                          : b.clients.isEmpty
+                              ? '还没有配对'
+                              : null,
+                      TextButton(
+                        onPressed: () => launchUrl(Uri.parse(
+                            'https://github.com/Calvert-Jiang/xhti-fetch#%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8F%92%E4%BB%B6')),
+                        child: const Text('安装方法'),
+                      ),
+                    ),
+                    for (final c in b.clients)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 16, bottom: 6),
+                        child: Row(children: [
+                          const Icon(Icons.link_rounded, size: 16, color: XColors.green),
+                          const SizedBox(width: 8),
+                          Text(c.browser, style: const TextStyle(fontSize: 13)),
+                          const SizedBox(width: 10),
+                          Text('${c.pairedAt.month} 月 ${c.pairedAt.day} 日配对',
+                              style: const TextStyle(fontSize: 12, color: XColors.dim)),
+                          const Spacer(),
+                          TextButton(onPressed: () => b.unpair(c), child: const Text('取消配对')),
+                        ]),
+                      ),
+                  ]);
+                },
+              ),
+              const Divider(),
+              ListenableBuilder(
+                listenable: App.updater,
+                builder: (context, _) {
+                  final u = App.updater;
+                  return row(
+                    '版本',
+                    u.hasUpdate
+                        ? '$appVersion → 新版本 ${u.latest}'
+                        : u.checking
+                            ? '$appVersion，正在检查…'
+                            : u.error ?? (u.latest != null ? '$appVersion，已是最新' : appVersion),
+                    u.hasUpdate
+                        ? FilledButton(
+                            onPressed: () => launchUrl(Uri.parse(u.downloadPage)),
+                            child: const Text('下载新版本'),
+                          )
+                        : OutlinedButton(
+                            onPressed: u.checking ? null : u.check,
+                            child: const Text('检查更新'),
+                          ),
+                  );
+                },
               ),
               const SizedBox(height: 36),
               Text('关于', style: serif(17)),
               const SizedBox(height: 12),
               const Text(
-                'XHTI Fetch 0.1.2，星晖科创 XHTI Tools 系列。\n'
+                'XHTI Fetch $appVersion，星晖科创 XHTI Tools 系列。\n'
                 '只下载你有权保存的内容；不支持 DRM 加密的内容。\n'
                 '内核均为开源软件，版权归原作者：yt-dlp、lux、gallery-dl、N_m3u8DL-RE、aria2、FFmpeg。',
                 style: TextStyle(fontSize: 12.5, color: XColors.textMuted, height: 1.8),

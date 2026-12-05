@@ -1,6 +1,6 @@
 # XHTI Fetch（星晖下载）
 
-XHTI Tools 系列的第一个工具：一个**多内核**的视频 / 图集 / 文件下载器，支持 Windows 和 macOS。
+XHTI Tools 系列的第一个工具：一个**多内核**的视频 / 图集 / 文件下载器，支持 Windows、macOS 和 Linux。
 
 粘贴链接就能下，不用选内核：程序按网址自动挑最合适的下载程序，一个失败了自动换下一个。
 
@@ -18,9 +18,18 @@ XHTI Tools 系列的第一个工具：一个**多内核**的视频 / 图集 / �
 
 国内建议从官网下载，速度快很多：**[www.xhti.com.cn/fetch](https://www.xhti.com.cn/fetch/)**。
 
-也可以到 [Releases](../../releases) 下载 Windows 安装包（`-setup.exe`）或免安装版（`-portable.zip`）。
+也可以到 [Releases](../../releases) 下载：
 
-Windows 安装包自带 yt-dlp、lux、aria2、ffmpeg，装好就能用。macOS 版第一次打开后，到「设置 → 内核」点「全部安装 / 更新」。
+| 系统 | 文件 | 自带内核 |
+| --- | --- | --- |
+| Windows | `-setup.exe` 安装包，或 `-portable.zip` 免安装版 | yt-dlp、lux、aria2、ffmpeg |
+| macOS（M 芯片和 Intel 通用） | `-macos-universal.dmg` | yt-dlp、lux、ffmpeg |
+| Linux（x64） | `-linux-x64.tar.gz`，解压后运行 `xhti_fetch` | yt-dlp、lux、ffmpeg |
+
+- Windows 安装后桌面和开始菜单里都有「XHTI Fetch」。
+- macOS 版没有付费签名，第一次打开时右键点程序 →「打开」→ 再点「打开」；如果提示「已损坏」，在终端运行 `xattr -cr "/Applications/XHTI Fetch.app"`。
+- Linux 版暂时没有内置浏览器（可以用浏览器插件同步登录）；aria2 用系统的软件包管理器安装。
+- 程序会自己检查新版本，有新版时「设置」图标上会出现小红点。
 
 ## 浏览器插件
 
@@ -36,8 +45,9 @@ Windows 安装包自带 yt-dlp、lux、aria2、ffmpeg，装好就能用。macOS 
 1. 到 [Releases](../../releases) 下载 `…-browser-extension.zip`，解压到一个以后不会删的文件夹
 2. 浏览器打开 `chrome://extensions`（Edge 是 `edge://extensions`），打开右上角的「开发者模式」
 3. 点「加载已解压的扩展程序」，选刚才解压的文件夹
+4. 打开 XHTI Fetch，点插件图标里的「配对」，再把程序弹出的 6 位配对码输进插件
 
-插件只和本机的 XHTI Fetch 通信（`127.0.0.1`），程序要开着才能用。
+插件只和本机的 XHTI Fetch 通信（`127.0.0.1`），程序要开着才能用；没配对的插件或网页都发不了下载任务。
 
 ## 开发
 
@@ -47,7 +57,7 @@ flutter run -d macos     # macOS 需要 CocoaPods
 dart analyze lib
 ```
 
-Windows 安装包由 GitHub Actions（`.github/workflows/build-windows.yml`）打包：推送 `v*` 标签或手动运行。
+三个系统的安装包都由 GitHub Actions（`.github/workflows/build.yml`）打包：推送 `v*` 标签或手动运行。
 
 ## 说明
 

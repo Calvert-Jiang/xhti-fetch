@@ -16,7 +16,9 @@ XHTI Tools 系列的第一个工具：一个**多内核**的视频 / 图集 / �
 
 ## 下载
 
-到 [Releases](../../releases) 下载 Windows 安装包（`-setup.exe`）或免安装版（`-portable.zip`）。
+国内建议从官网下载，速度快很多：**[www.xhti.com.cn/fetch](https://www.xhti.com.cn/fetch/)**。
+
+也可以到 [Releases](../../releases) 下载 Windows 安装包（`-setup.exe`）或免安装版（`-portable.zip`）。
 
 Windows 安装包自带 yt-dlp、lux、aria2、ffmpeg，装好就能用。macOS 版第一次打开后，到「设置 → 内核」点「全部安装 / 更新」。
 

@@ -184,7 +184,7 @@ class _DownloadPageState extends State<DownloadPage> {
                 maxLines: 4,
                 style: const TextStyle(fontSize: 14.5),
                 decoration: const InputDecoration(
-                  hintText: '粘贴视频、图集或文件链接（可以一次粘贴多个）',
+                  hintText: '粘贴链接，可以一次粘贴多个',
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -210,7 +210,7 @@ class _DownloadPageState extends State<DownloadPage> {
     return ListenableBuilder(
       listenable: Listenable.merge([App.accounts, App.settings]),
       builder: (context, _) => Wrap(
-        spacing: 4,
+        spacing: 14,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           TextMenu<String>(
@@ -219,7 +219,6 @@ class _DownloadPageState extends State<DownloadPage> {
             items: qualityOptions,
             onChanged: (v) => setState(() => _quality = v),
           ),
-          const _Dot(),
           TextMenu<String>(
             icon: Icons.key_outlined,
             value: _account,
@@ -230,7 +229,6 @@ class _DownloadPageState extends State<DownloadPage> {
             },
             onChanged: (v) => setState(() => _account = v),
           ),
-          const _Dot(),
           TextButton.icon(
             onPressed: () => openFolder(App.settings.downloadDir),
             icon: const Icon(Icons.folder_outlined, size: 16),
@@ -279,19 +277,11 @@ class _DownloadPageState extends State<DownloadPage> {
       child: Center(
         child: TextButton(
           onPressed: App.queue.clearFinished,
-          child: Text('从列表移除 $finished 个已完成 / 已取消的任务（文件不会删除）',
-              style: const TextStyle(fontSize: 12, color: XColors.dim)),
+          child: const Text('清除已完成', style: TextStyle(fontSize: 12, color: XColors.dim)),
         ),
       ),
     );
   }
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot();
-  @override
-  Widget build(BuildContext context) =>
-      const Text('·', style: TextStyle(color: XColors.dim, fontSize: 14));
 }
 
 class _FilterTabs extends StatelessWidget {
@@ -344,16 +334,7 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) => Center(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 60),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('把链接交给我。', style: serif(22, weight: FontWeight.w500, color: XColors.textMuted)),
-            const SizedBox(height: 12),
-            const Text(
-              '支持 B站、抖音、YouTube、微博等上千个网站，下不了会自动换内核再试。\n'
-              '要登录才能看的视频，先到「浏览器」里登录一次。',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, color: XColors.dim, height: 1.8),
-            ),
-          ]),
+          child: Text('把链接交给我。', style: serif(22, weight: FontWeight.w500, color: XColors.dim)),
         ),
       );
 }
@@ -435,22 +416,23 @@ class _TaskRowState extends State<TaskRow> {
         return Row(children: [
           const Icon(Icons.check_rounded, size: 14, color: XColors.green),
           const SizedBox(width: 4),
-          Text('已完成${t.engineUsed != null ? ' · ${t.engineUsed}' : ''}', style: muted),
+          const Text('已完成', style: muted),
         ]);
       case TaskStatus.queued:
         return const Text('等待中', style: muted);
       case TaskStatus.canceled:
         return const Text('已取消', style: muted);
       case TaskStatus.merging:
-        return Text('正在合并音视频…${t.engineUsed != null ? ' · ${t.engineUsed}' : ''}', style: muted);
+        return const Text('正在合并音视频', style: muted);
       case TaskStatus.running:
-        final parts = <String>[
-          if (t.progress >= 0) '${(t.progress * 100).toStringAsFixed(1)}%' else '准备中',
-          if (t.speed.isNotEmpty) t.speed,
-          if (t.eta.isNotEmpty) '剩余 ${t.eta}',
-          if (t.engineUsed != null) t.engineUsed!,
-        ];
-        return Text(parts.join('  ·  '), style: muted);
+        return Row(children: [
+          SizedBox(
+            width: 52,
+            child: Text(t.progress >= 0 ? '${(t.progress * 100).toStringAsFixed(0)}%' : '准备中', style: muted),
+          ),
+          if (t.speed.isNotEmpty) SizedBox(width: 96, child: Text(t.speed, style: muted)),
+          if (t.eta.isNotEmpty) Text('还剩 ${t.eta}', style: muted),
+        ]);
     }
   }
 

@@ -30,9 +30,18 @@ class EngineStatus {
   String? path;
   String? version;
   bool managed = false; // 装在程序自己的 engines 目录里（可以一键更新）
+  bool bundled = false; // 安装包自带的喵～
   bool busy = false;
   String? message;
   bool get installed => path != null;
+}
+
+/// 安装包自带内核的目录：Windows 在 exe 旁边，macOS 在 .app/Contents/Resources 里喵～
+String get bundledEnginesDir {
+  final exeDir = File(Platform.resolvedExecutable).parent.path;
+  return Platform.isMacOS
+      ? p.join(p.dirname(exeDir), 'Resources', 'engines')
+      : p.join(exeDir, 'engines');
 }
 
 bool get _isMacArm => Platform.isMacOS && Platform.version.contains('arm64');
@@ -66,6 +75,13 @@ class EngineManager extends ChangeNotifier {
     final managedInDir =
         File(p.join(AppPaths.engines.path, binaryName, _exe(binaryName)));
     if (managedInDir.existsSync()) return managedInDir.path;
+    // 安装包自带的内核（用户点「更新」后会装到上面的数据目录，优先用新的）喵～
+    for (final f in [
+      File(p.join(bundledEnginesDir, _exe(binaryName))),
+      File(p.join(bundledEnginesDir, binaryName, _exe(binaryName))),
+    ]) {
+      if (f.existsSync()) return f.path;
+    }
     for (final dir in _searchDirs) {
       for (final n in [binaryName, ...altNames]) {
         final f = File(p.join(dir, _exe(n)));
@@ -94,6 +110,7 @@ class EngineManager extends ChangeNotifier {
     final s = status[id]!;
     s.path = _locate(bin, alt);
     s.managed = s.path != null && p.isWithin(AppPaths.engines.path, s.path!);
+    s.bundled = s.path != null && p.isWithin(bundledEnginesDir, s.path!);
     s.version = null;
     if (s.path == null) return;
     try {

@@ -167,7 +167,7 @@ class _RulesPageState extends State<RulesPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionBar(
-          subtitle: '给特定网站指定内核顺序、账号和参数。从上往下匹配，第一条命中的生效',
+          subtitle: '',
           trailing: FilledButton.icon(
             onPressed: () => _edit(null),
             icon: const Icon(Icons.add_rounded, size: 18),

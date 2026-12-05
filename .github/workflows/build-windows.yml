@@ -28,6 +28,29 @@ jobs:
           flutter pub get
           flutter build windows --release
 
+      # 把常用内核直接放进安装包：yt-dlp、lux、aria2（多线程）、ffmpeg（合并音视频必需）喵～
+      # 都从各自官方发布页下载；用户点「更新」会装到数据目录，优先用新的喵～
+      - name: Bundle engines
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dst = "build/windows/x64/runner/Release/engines"
+          $tmp = "$env:RUNNER_TEMP/eng"
+          New-Item -ItemType Directory -Force $dst, $tmp | Out-Null
+          gh release download -R yt-dlp/yt-dlp -p yt-dlp.exe -D $dst
+          gh release download -R iawia002/lux -p "*_Windows_x86_64.zip" -D $tmp
+          gh release download -R aria2/aria2 -p "*-win-64bit-build*.zip" -D $tmp
+          gh release download latest -R BtbN/FFmpeg-Builds -p "ffmpeg-master-latest-win64-lgpl-shared.zip" -D $tmp
+          Get-ChildItem $tmp -Filter *.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath (Join-Path $tmp $_.BaseName) }
+          Copy-Item (Get-ChildItem $tmp -Recurse -Filter lux.exe | Select-Object -First 1).FullName $dst
+          Copy-Item (Get-ChildItem $tmp -Recurse -Filter aria2c.exe | Select-Object -First 1).FullName $dst
+          $ff = (Get-ChildItem $tmp -Recurse -Filter ffmpeg.exe | Select-Object -First 1).Directory.FullName
+          New-Item -ItemType Directory -Force "$dst/ffmpeg" | Out-Null
+          Copy-Item "$ff/*" "$dst/ffmpeg/"
+          Copy-Item installer/engines-README.txt "$dst/README.txt"
+          Get-ChildItem $dst -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
+
       - name: Read version
         id: ver
         shell: pwsh

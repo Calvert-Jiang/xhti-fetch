@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../core/paths.dart';
@@ -16,7 +15,7 @@ class EnginesPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionBar(
-          subtitle: '真正干活的下载程序，从各自的官方 GitHub 发布页安装。\n网站改版导致下不了时，点「更新」通常就能修好',
+          subtitle: '',
           trailing: Wrap(spacing: 8, children: [
             OutlinedButton.icon(
               onPressed: () => openFolder(AppPaths.engines.path),
@@ -88,9 +87,12 @@ class _EngineTile extends StatelessWidget {
                 Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(width: 8),
                 if (s.version != null) StatusChip(s.version!, XColors.textMuted),
-                if (s.installed && !s.managed) ...[
+                if (s.bundled) ...[
                   const SizedBox(width: 6),
-                  const StatusChip('系统自带', XColors.blue),
+                  const StatusChip('内置', XColors.green),
+                ] else if (s.installed && !s.managed) ...[
+                  const SizedBox(width: 6),
+                  const StatusChip('系统', XColors.blue),
                 ],
               ]),
               const SizedBox(height: 3),
@@ -114,17 +116,12 @@ class _EngineTile extends StatelessWidget {
                 ),
             ]),
           ),
-          TextButton(
-            onPressed: () => launchUrl(Uri.parse(homepage)),
-            child: const Text('官网', style: TextStyle(fontSize: 12.5)),
-          ),
-          const SizedBox(width: 4),
           if (s.busy)
             const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
           else if (m.canInstall(id))
             OutlinedButton(
               onPressed: () => m.install(id),
-              child: Text(s.installed && s.managed ? '更新' : '安装'),
+              child: Text(s.installed && (s.managed || s.bundled) ? '更新' : '安装'),
             ),
         ]),
       ),

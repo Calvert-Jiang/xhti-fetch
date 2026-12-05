@@ -92,14 +92,16 @@ class _GeneralState extends State<_General> {
   @override
   Widget build(BuildContext context) {
     final s = App.settings;
-    Widget row(String title, String sub, Widget trailing) => Padding(
+    Widget row(String title, String? sub, Widget trailing) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(title, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 14)),
-                const SizedBox(height: 4),
-                Text(sub, style: const TextStyle(fontSize: 12, color: XColors.textMuted, height: 1.5)),
+                if (sub != null) ...[
+                  const SizedBox(height: 4),
+                  Text(sub, style: const TextStyle(fontSize: 12, color: XColors.textMuted, height: 1.5)),
+                ],
               ]),
             ),
             const SizedBox(width: 24),
@@ -136,7 +138,7 @@ class _GeneralState extends State<_General> {
               const Divider(),
               row(
                 '默认画质',
-                '下载页默认选的画质，下载时也可以临时改',
+                null,
                 TextMenu<String>(
                   value: s.defaultQuality,
                   items: qualityOptions,
@@ -149,7 +151,7 @@ class _GeneralState extends State<_General> {
               const Divider(),
               row(
                 '同时下载',
-                '同时进行的任务个数，网速一般的话选 2～3',
+                null,
                 TextMenu<int>(
                   value: s.concurrency,
                   items: {for (var i = 1; i <= 6; i++) i: '$i 个'},
@@ -162,7 +164,7 @@ class _GeneralState extends State<_General> {
               const Divider(),
               row(
                 '下载整个列表',
-                '链接是播放列表、合集或多 P 视频时全部下载；关闭则只下当前这一个',
+                '合集、播放列表和多 P 视频全部下载',
                 Switch(
                   value: s.allowPlaylist,
                   onChanged: (v) {
@@ -174,13 +176,13 @@ class _GeneralState extends State<_General> {
               const Divider(),
               row(
                 '代理',
-                '访问国外网站时需要，例如 http://127.0.0.1:7890；留空就是不用代理',
+                null,
                 SizedBox(
                   width: 230,
                   child: TextField(
                     controller: _proxy,
                     style: const TextStyle(fontSize: 13),
-                    decoration: const InputDecoration(hintText: '不使用'),
+                    decoration: const InputDecoration(hintText: 'http://127.0.0.1:7890'),
                     onChanged: (v) {
                       s.proxy = v.trim();
                       s.save();
@@ -192,12 +194,9 @@ class _GeneralState extends State<_General> {
               Text('关于', style: serif(17)),
               const SizedBox(height: 12),
               const Text(
-                'XHTI Fetch（星晖下载）0.1.0 · XHTI Tools 系列 · 星晖科创 XHTI 内部免费工具。\n\n'
-                '请只下载你有权保存的内容，仅供个人学习和参考，不要重新上传或用于商业用途。'
-                '本工具不会、也不能破解带 DRM 加密的内容（如会员正片）。\n\n'
-                '用到的开源软件：yt-dlp（Unlicense）、lux（MIT）、gallery-dl（GPL-2.0）、'
-                'N_m3u8DL-RE（MIT）、aria2（GPL-2.0）、FFmpeg（LGPL-2.1）。'
-                '它们按需从各自的官方发布页下载，作为独立程序调用，版权归原作者。',
+                'XHTI Fetch 0.1.1，星晖科创 XHTI Tools 系列。\n'
+                '只下载你有权保存的内容；不支持 DRM 加密的内容。\n'
+                '内核均为开源软件，版权归原作者：yt-dlp、lux、gallery-dl、N_m3u8DL-RE、aria2、FFmpeg。',
                 style: TextStyle(fontSize: 12.5, color: XColors.textMuted, height: 1.8),
               ),
               const SizedBox(height: 8),
@@ -206,7 +205,7 @@ class _GeneralState extends State<_General> {
                 child: TextButton.icon(
                   onPressed: () => openFolder(AppPaths.root.path),
                   icon: const Icon(Icons.folder_outlined, size: 16),
-                  label: const Text('打开程序数据目录（账号、规则、任务记录都在这里）'),
+                  label: const Text('打开数据目录'),
                 ),
               ),
             ]),

@@ -221,8 +221,9 @@ class SectionBar extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(40, 4, 40, 16),
         child: Row(children: [
           Expanded(
-            child: Text(subtitle,
-                style: const TextStyle(color: XColors.textMuted, fontSize: 12.5, height: 1.6)),
+            child: subtitle.isEmpty
+                ? const SizedBox()
+                : Text(subtitle, style: const TextStyle(color: XColors.textMuted, fontSize: 12.5, height: 1.6)),
           ),
           const SizedBox(width: 16),
           ?trailing,

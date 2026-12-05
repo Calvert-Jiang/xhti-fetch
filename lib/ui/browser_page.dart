@@ -184,13 +184,13 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
         accountId: 'none', // Cookie 已经放在请求头里
         headers: headers,
         title: m.pageTitle.isEmpty ? null : m.pageTitle);
-    if (mounted) toast(context, '已添加到下载列表（${m.kind}）');
+    if (mounted) toast(context, '已添加');
   }
 
   void _downloadPage() {
     if (_pageUrl.isEmpty) return;
     App.queue.add(_pageUrl);
-    toast(context, '已用当前网页地址添加任务（自动选择内核）');
+    toast(context, '已添加');
     Shell.index.value = 0;
   }
 
@@ -362,15 +362,6 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.language_rounded, size: 36, color: XColors.goldDark),
-              const SizedBox(height: 14),
-              Text('内置浏览器', style: serif(20)),
-              const SizedBox(height: 10),
-              const Text(
-                '① 在这里登录网站，点「保存登录」，以后下载自动带上登录状态（比如 B站高清）。\n'
-                '② 打开视频页并播放，右侧会列出嗅探到的视频地址，现成工具下不了的网站可以试试。',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: XColors.textMuted, height: 1.7, fontSize: 13),
-              ),
               const SizedBox(height: 20),
               Wrap(
                 spacing: 8,
@@ -480,7 +471,7 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
               child: Row(children: [
-                const Text('嗅探到的媒体', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                const Text('网页里的视频', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                 const Spacer(),
                 TextButton(
                   onPressed: _found.isEmpty
@@ -492,14 +483,6 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
                   child: const Text('清空', style: TextStyle(fontSize: 12)),
                 ),
               ]),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
-              child: Text(
-                '播放视频后这里会出现地址。m3u8 用 N_m3u8DL-RE 下载，普通文件用 aria2。'
-                '「分段」通常是音视频分开的流（如 B站），直接点「下载此页」更好。',
-                style: TextStyle(color: XColors.dim, fontSize: 11.5, height: 1.5),
-              ),
             ),
             const Divider(height: 1),
             Expanded(

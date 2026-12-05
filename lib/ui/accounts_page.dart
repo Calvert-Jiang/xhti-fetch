@@ -138,7 +138,7 @@ class AccountsPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionBar(
-          subtitle: '下载时按网址自动匹配账号，带上登录状态。登录信息只存在这台电脑上',
+          subtitle: '',
           trailing: Wrap(spacing: 8, children: [
             OutlinedButton.icon(
               onPressed: () => _importFile(context),
@@ -165,7 +165,7 @@ class AccountsPage extends StatelessWidget {
               if (list.isEmpty) {
                 return const Center(
                   child: Text(
-                    '还没有账号。\n推荐做法：到「浏览器」页登录网站，再点右上角「保存登录」。',
+                    '在「浏览器」里登录网站后，点「保存登录」',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: XColors.dim, height: 1.7),
                   ),

@@ -131,15 +131,10 @@ class RuleStore extends ChangeNotifier {
   List<SiteRule> _defaults() => [
         SiteRule(
           id: newId(),
-          name: '抖音（lux 更稳）',
-          pattern: '*douyin.com*',
-          engines: ['lux', 'ytdlp'],
-        ),
-        SiteRule(
-          id: newId(),
-          name: '小红书图文',
-          pattern: '*xiaohongshu.com*',
-          engines: ['gallerydl', 'ytdlp'],
+          name: '示例：小红书图文用 gallery-dl',
+          pattern: '*xiaohongshu.com/explore/*',
+          engines: ['gallerydl', 'lux'],
+          enabled: false,
         ),
         SiteRule(
           id: newId(),

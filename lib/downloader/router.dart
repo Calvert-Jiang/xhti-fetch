@@ -14,14 +14,17 @@ List<String> defaultEnginesFor(String url) {
       .hasMatch(path)) {
     return ['aria2', 'ytdlp'];
   }
-  if (hostIs(['pixiv.net', 'xiaohongshu.com', 'xhslink.com', 'pinterest.com',
+  if (hostIs(['pixiv.net', 'pinterest.com',
       'deviantart.com', 'artstation.com', 'imgur.com', 'danbooru.donmai.us'])) {
     return ['gallerydl', 'ytdlp'];
   }
-  if (hostIs(['bilibili.com', 'b23.tv', 'douyin.com', 'ixigua.com', 'youku.com',
-      'iqiyi.com', 'mgtv.com', 'acfun.cn', 'kuaishou.com', 'weibo.com',
-      'weibo.cn', 'zhihu.com', 'qq.com', 'huya.com', 'douyu.com'])) {
-    return ['ytdlp', 'lux', 'gallerydl'];
+  // B站：yt-dlp 不登录也能拿 1080P（lux 只有 480P），借 aria2 还快得多，所以先用 yt-dlp喵～
+  if (hostIs(['bilibili.com', 'b23.tv'])) return ['ytdlp', 'lux'];
+  // 其他国内网站默认先用 lux（用户要求，2026-12-05）喵～
+  if (hostIs(['douyin.com', 'iesdouyin.com', 'ixigua.com', 'youku.com', 'iqiyi.com',
+      'mgtv.com', 'acfun.cn', 'kuaishou.com', 'weibo.com', 'weibo.cn', 'zhihu.com',
+      'qq.com', 'huya.com', 'douyu.com', 'xiaohongshu.com', 'xhslink.com', 'tiktok.com'])) {
+    return ['lux', 'ytdlp', 'gallerydl'];
   }
   return ['ytdlp', 'lux', 'gallerydl', 'm3u8'];
 }
@@ -35,5 +38,10 @@ class EnginePlan {
 EnginePlan planFor(DownloadTask t, SiteRule? rule) {
   if (t.engineOverride != null) return EnginePlan([t.engineOverride!], rule);
   if (rule != null && rule.engines.isNotEmpty) return EnginePlan(rule.engines, rule);
-  return EnginePlan(defaultEnginesFor(t.url), null);
+  var engines = defaultEnginesFor(t.url);
+  // lux 不能选画质、不能只下音频：选了这些时让 yt-dlp 排第一喵～
+  if (t.quality != 'best' && engines.first == 'lux' && engines.contains('ytdlp')) {
+    engines = ['ytdlp', ...engines.where((e) => e != 'ytdlp')];
+  }
+  return EnginePlan(engines, null);
 }

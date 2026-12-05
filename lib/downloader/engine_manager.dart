@@ -1,0 +1,307 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive_io.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+
+import '../core/paths.dart';
+import 'engines/engine.dart';
+import 'engines/others.dart';
+import 'engines/ytdlp.dart';
+
+final allEngines = <Engine>[
+  YtDlpEngine(),
+  LuxEngine(),
+  GalleryDlEngine(),
+  M3u8Engine(),
+  Aria2Engine(),
+];
+
+Engine? engineById(String id) {
+  for (final e in allEngines) {
+    if (e.id == id) return e;
+  }
+  return null;
+}
+
+class EngineStatus {
+  String? path;
+  String? version;
+  bool managed = false; // 装在程序自己的 engines 目录里（可以一键更新）
+  bool busy = false;
+  String? message;
+  bool get installed => path != null;
+}
+
+bool get _isMacArm => Platform.isMacOS && Platform.version.contains('arm64');
+String _exe(String name) => Platform.isWindows ? '$name.exe' : name;
+
+class EngineManager extends ChangeNotifier {
+  final Map<String, EngineStatus> status = {
+    for (final e in allEngines) e.id: EngineStatus(),
+    'ffmpeg': EngineStatus(),
+  };
+
+  String? get ffmpegPath => status['ffmpeg']!.path;
+  bool isInstalled(String id) => status[id]?.installed ?? false;
+  String? pathOf(String id) => status[id]?.path;
+
+  /// macOS 上从 Finder 打开的程序拿不到终端里的 PATH，所以把 Homebrew 的目录也找一遍。
+  List<String> get _searchDirs {
+    final env = Platform.environment['PATH'] ?? '';
+    final dirs = env.split(Platform.isWindows ? ';' : ':').where((d) => d.isNotEmpty).toList();
+    if (Platform.isMacOS) {
+      dirs.addAll(['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin']);
+      final home = Platform.environment['HOME'];
+      if (home != null) dirs.add(p.join(home, '.local', 'bin'));
+    }
+    return dirs;
+  }
+
+  String? _locate(String binaryName, List<String> altNames) {
+    final managed = File(p.join(AppPaths.engines.path, _exe(binaryName)));
+    if (managed.existsSync()) return managed.path;
+    final managedInDir =
+        File(p.join(AppPaths.engines.path, binaryName, _exe(binaryName)));
+    if (managedInDir.existsSync()) return managedInDir.path;
+    for (final dir in _searchDirs) {
+      for (final n in [binaryName, ...altNames]) {
+        final f = File(p.join(dir, _exe(n)));
+        if (f.existsSync()) return f.path;
+      }
+    }
+    return null;
+  }
+
+  Future<void>? _firstCheck;
+
+  /// 第一次检测完成（任务开始前等它，界面不用等）喵～
+  Future<void> get ready => _firstCheck ??= refresh();
+
+  Future<void> refresh() async {
+    final futures = <Future>[];
+    for (final e in allEngines) {
+      futures.add(_check(e.id, e.binaryName, e.altNames, e.versionArgs));
+    }
+    futures.add(_check('ffmpeg', 'ffmpeg', const [], const ['-version']));
+    await Future.wait(futures);
+    notifyListeners();
+  }
+
+  Future<void> _check(String id, String bin, List<String> alt, List<String> vArgs) async {
+    final s = status[id]!;
+    s.path = _locate(bin, alt);
+    s.managed = s.path != null && p.isWithin(AppPaths.engines.path, s.path!);
+    s.version = null;
+    if (s.path == null) return;
+    try {
+      final r = await Process.run(s.path!, vArgs,
+              stdoutEncoding: const Utf8Codec(allowMalformed: true),
+              stderrEncoding: const Utf8Codec(allowMalformed: true))
+          .timeout(const Duration(seconds: 20));
+      final out = '${r.stdout}\n${r.stderr}'.trim();
+      s.version = _shortVersion(id, out);
+    } catch (e) {
+      s.version = '无法运行';
+    }
+  }
+
+  String _shortVersion(String id, String out) {
+    final first = out.split('\n').firstWhere((l) => l.trim().isNotEmpty, orElse: () => '');
+    final m = RegExp(r'v?\d+(?:\.\d+)+(?:[-.][\w]+)?').firstMatch(first) ??
+        RegExp(r'v?\d+(?:\.\d+)+').firstMatch(out);
+    if (id == 'ffmpeg') {
+      final f = RegExp(r'ffmpeg version (\S+)').firstMatch(out);
+      if (f != null) return f.group(1)!.length > 24 ? f.group(1)!.substring(0, 24) : f.group(1)!;
+    }
+    return m?.group(0) ?? first.trim();
+  }
+
+  /// 是否能在当前系统一键安装。
+  bool canInstall(String id) {
+    if (id == 'ffmpeg') return Platform.isWindows;
+    final r = engineById(id)?.release;
+    if (r == null) return false;
+    if (Platform.isWindows) return r.windowsAsset != null;
+    if (Platform.isMacOS) return (_isMacArm ? r.macArmAsset : r.macX64Asset) != null;
+    return false;
+  }
+
+  String installHint(String id) => switch (id) {
+        'ffmpeg' => Platform.isMacOS ? '在终端运行：brew install ffmpeg' : '',
+        'aria2' => Platform.isMacOS ? '在终端运行：brew install aria2' : '',
+        _ => '',
+      };
+
+  /// 找到发布页里适合本机的文件喵～
+  /// 先用 GitHub 接口；接口限流（同一网络每小时 60 次，用代理时很容易用完）就改读网页喵～
+  Future<_Asset> _findRelease(ReleaseSource src, RegExp assetRe) async {
+    const ua = {'User-Agent': 'xhti-fetch'};
+    final api = src.tag == null
+        ? 'https://api.github.com/repos/${src.repo}/releases/latest'
+        : 'https://api.github.com/repos/${src.repo}/releases/tags/${src.tag}';
+    try {
+      final rel = await http
+          .get(Uri.parse(api), headers: {...ua, 'Accept': 'application/vnd.github+json'})
+          .timeout(const Duration(seconds: 20));
+      if (rel.statusCode == 200) {
+        final json = jsonDecode(rel.body) as Map<String, dynamic>;
+        for (final a in (json['assets'] as List).cast<Map<String, dynamic>>()) {
+          if (assetRe.hasMatch(a['name'] as String)) {
+            return _Asset(json['tag_name'] as String, a['name'] as String,
+                a['browser_download_url'] as String, (a['size'] as num?)?.toInt() ?? 0);
+          }
+        }
+        throw '发布页里没找到适合本机的文件';
+      }
+    } on String {
+      rethrow;
+    } catch (_) {}
+
+    // 备用：latest 会跳转到 /releases/tag/<版本>，再读这个版本的文件列表网页喵～
+    var tag = src.tag;
+    if (tag == null) {
+      final c = http.Client();
+      try {
+        final req = http.Request('GET', Uri.parse('https://github.com/${src.repo}/releases/latest'))
+          ..followRedirects = false
+          ..headers.addAll(ua);
+        final r = await c.send(req).timeout(const Duration(seconds: 20));
+        final loc = r.headers['location'] ?? '';
+        tag = Uri.decodeComponent(loc.split('/releases/tag/').last);
+        if (!loc.contains('/releases/tag/') || tag.isEmpty) throw '查不到最新版本（网络问题？）';
+      } finally {
+        c.close();
+      }
+    }
+    final page = await http
+        .get(Uri.parse('https://github.com/${src.repo}/releases/expanded_assets/$tag'), headers: ua)
+        .timeout(const Duration(seconds: 30));
+    if (page.statusCode != 200) throw 'GitHub 返回 ${page.statusCode}，稍后再试';
+    for (final m in RegExp(r'href="(/[^"]+/releases/download/[^"]+)"').allMatches(page.body)) {
+      final path = m.group(1)!;
+      final name = Uri.decodeComponent(path.split('/').last);
+      if (assetRe.hasMatch(name)) return _Asset(tag, name, 'https://github.com$path', 0);
+    }
+    throw '发布页里没找到适合本机的文件';
+  }
+
+  /// 从 GitHub 官方发布页下载并安装（或更新）内核。
+  Future<void> install(String id) async {
+    final s = status[id]!;
+    if (s.busy) return;
+    s.busy = true;
+    s.message = '正在查询最新版本…';
+    notifyListeners();
+    try {
+      final ReleaseSource src;
+      final RegExp? assetRe;
+      final String bin;
+      if (id == 'ffmpeg') {
+        src = ffmpegRelease;
+        assetRe = ffmpegWindowsAsset;
+        bin = 'ffmpeg';
+      } else {
+        final e = engineById(id)!;
+        src = e.release!;
+        assetRe = Platform.isWindows
+            ? src.windowsAsset
+            : (_isMacArm ? src.macArmAsset : src.macX64Asset);
+        bin = e.binaryName;
+      }
+      if (assetRe == null) throw '这个系统没有官方安装包';
+
+      final rel = await _findRelease(src, assetRe);
+      final json = {'tag_name': rel.tag};
+      final name = rel.name;
+      final url = rel.url;
+      var total = rel.size;
+
+      final work = Directory(p.join(AppPaths.temp.path, 'install_$id'));
+      if (work.existsSync()) work.deleteSync(recursive: true);
+      work.createSync(recursive: true);
+      final file = File(p.join(work.path, name));
+
+      // 边下边显示进度
+      final client = http.Client();
+      try {
+        final resp = await client.send(http.Request('GET', Uri.parse(url))
+          ..headers['User-Agent'] = 'xhti-fetch');
+        if (resp.statusCode != 200) throw '下载失败（${resp.statusCode}）';
+        if (total <= 0) total = resp.contentLength ?? 0;
+        final sink = file.openWrite();
+        var got = 0;
+        var lastPct = -1;
+        await for (final chunk in resp.stream) {
+          sink.add(chunk);
+          got += chunk.length;
+          if (total > 0) {
+            final pct = got * 100 ~/ total;
+            if (pct != lastPct) {
+              lastPct = pct;
+              s.message = '正在下载 ${json['tag_name']} … $pct%';
+              notifyListeners();
+            }
+          }
+        }
+        await sink.close();
+      } finally {
+        client.close();
+      }
+
+      s.message = '正在安装…';
+      notifyListeners();
+
+      final exeName = _exe(bin);
+      String? found;
+      if (name.endsWith('.zip') || name.endsWith('.tar.gz') || name.endsWith('.tgz')) {
+        final out = Directory(p.join(work.path, 'x'));
+        await extractFileToDisk(file.path, out.path);
+        found = out
+            .listSync(recursive: true)
+            .whereType<File>()
+            .map((f) => f.path)
+            .firstWhere((f) => p.basename(f).toLowerCase() == exeName.toLowerCase(),
+                orElse: () => throw '压缩包里没找到 $exeName');
+      } else {
+        found = file.path; // 直接就是可执行文件
+      }
+
+      if (src.copyWholeDir) {
+        // ffmpeg 共享库版：把 bin 目录整个拷到 engines/ffmpeg/
+        final dest = Directory(p.join(AppPaths.engines.path, bin));
+        if (dest.existsSync()) dest.deleteSync(recursive: true);
+        dest.createSync(recursive: true);
+        for (final f in File(found).parent.listSync().whereType<File>()) {
+          f.copySync(p.join(dest.path, p.basename(f.path)));
+        }
+      } else {
+        final dest = File(p.join(AppPaths.engines.path, exeName));
+        if (dest.existsSync()) dest.deleteSync();
+        File(found).copySync(dest.path);
+        if (!Platform.isWindows) {
+          await Process.run('chmod', ['+x', dest.path]);
+          // 去掉「来自互联网」的隔离标记，否则 macOS 会拦着不让运行
+          await Process.run('xattr', ['-d', 'com.apple.quarantine', dest.path]);
+        }
+      }
+      work.deleteSync(recursive: true);
+      s.message = '已安装 ${json['tag_name']}';
+    } catch (e) {
+      s.message = '安装失败：$e';
+    } finally {
+      s.busy = false;
+      await refresh();
+    }
+  }
+}
+
+class _Asset {
+  _Asset(this.tag, this.name, this.url, this.size);
+  final String tag;
+  final String name;
+  final String url;
+  final int size;
+}

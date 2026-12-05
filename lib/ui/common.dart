@@ -1,0 +1,144 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/theme.dart';
+
+/// 小下拉框。
+class Select<T> extends StatelessWidget {
+  const Select({
+    super.key,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+    this.label,
+    this.width = 170,
+  });
+
+  final T value;
+  final Map<T, String> items;
+  final ValueChanged<T> onChanged;
+  final String? label;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: width,
+        child: DropdownButtonFormField<T>(
+          initialValue: items.containsKey(value) ? value : items.keys.first,
+          isExpanded: true,
+          dropdownColor: XColors.panelAlt,
+          borderRadius: BorderRadius.circular(8),
+          decoration: InputDecoration(labelText: label),
+          style: const TextStyle(fontSize: 13, color: XColors.text),
+          items: [
+            for (final e in items.entries)
+              DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+        ),
+      );
+}
+
+/// 看起来像一段文字的小菜单（「最佳画质 ▾」），比下拉框安静喵～
+class TextMenu<T> extends StatelessWidget {
+  const TextMenu({super.key, required this.value, required this.items, required this.onChanged, this.icon});
+
+  final T value;
+  final Map<T, String> items;
+  final ValueChanged<T> onChanged;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = items[value] ?? items.values.first;
+    return PopupMenuButton<T>(
+      tooltip: '',
+      position: PopupMenuPosition.under,
+      onSelected: onChanged,
+      itemBuilder: (_) => [
+        for (final e in items.entries)
+          PopupMenuItem(
+            value: e.key,
+            height: 36,
+            child: Row(children: [
+              SizedBox(
+                width: 22,
+                child: e.key == value ? const Icon(Icons.check_rounded, size: 16, color: XColors.navy) : null,
+              ),
+              Text(e.value),
+            ]),
+          ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: 16, color: XColors.textMuted), const SizedBox(width: 6)],
+          Text(label, style: const TextStyle(fontSize: 12.5, color: XColors.textMuted)),
+          const Icon(Icons.expand_more_rounded, size: 16, color: XColors.dim),
+        ]),
+      ),
+    );
+  }
+}
+
+/// 路径太长时只显示最后两级喵～
+String shortPath(String path) {
+  final parts = path.split(RegExp(r'[\\/]')).where((s) => s.isNotEmpty).toList();
+  return parts.length <= 2 ? path : '…/${parts.sublist(parts.length - 2).join('/')}';
+}
+
+class StatusChip extends StatelessWidget {
+  const StatusChip(this.text, this.color, {super.key});
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: .35)),
+        ),
+        child: Text(text, style: TextStyle(fontSize: 11.5, color: color, fontWeight: FontWeight.w500)),
+      );
+}
+
+Future<void> openFolder(String path) async {
+  if (!Directory(path).existsSync()) Directory(path).createSync(recursive: true);
+  await launchUrl(Uri.file(path));
+}
+
+/// 在文件管理器里选中这个文件。
+Future<void> revealFile(String path) async {
+  if (!File(path).existsSync()) {
+    await openFolder(File(path).parent.path);
+    return;
+  }
+  if (Platform.isWindows) {
+    await Process.run('explorer', ['/select,', path]);
+  } else if (Platform.isMacOS) {
+    await Process.run('open', ['-R', path]);
+  } else {
+    await openFolder(File(path).parent.path);
+  }
+}
+
+Future<bool> confirm(BuildContext context, String title, String body, {String ok = '确定'}) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title, style: const TextStyle(fontSize: 17)),
+      content: Text(body, style: const TextStyle(color: XColors.textMuted)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('取消')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(ok)),
+      ],
+    ),
+  );
+  return r ?? false;
+}

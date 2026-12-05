@@ -47,7 +47,7 @@ jobs:
           Copy-Item (Get-ChildItem $tmp -Recurse -Filter aria2c.exe | Select-Object -First 1).FullName $dst
           $ff = (Get-ChildItem $tmp -Recurse -Filter ffmpeg.exe | Select-Object -First 1).Directory.FullName
           New-Item -ItemType Directory -Force "$dst/ffmpeg" | Out-Null
-          Copy-Item "$ff/*" "$dst/ffmpeg/"
+          Copy-Item "$ff/*" "$dst/ffmpeg/" -Exclude ffplay.exe  # 播放器用不到，省 24 MB喵～
           Copy-Item installer/engines-README.txt "$dst/README.txt"
           Get-ChildItem $dst -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
 

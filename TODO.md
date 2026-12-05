@@ -11,6 +11,8 @@
 - [ ] 在真实的 Windows 电脑上完整测一遍：安装、内置浏览器登录 B站、嗅探、自带内核能不能直接用
 - [ ] macOS 版也自带内核（打包时放进 `.app/Contents/Resources/engines/`），并做一个 `tool/build_macos.sh`
 
+- [ ] 安装包瘦身：v0.1.1 有 95 MB，大头是 ffmpeg 的 avcodec（95 MB 未压缩）；已去掉 ffplay，可考虑只带精简编译的 ffmpeg
+
 ## 待验证
 
 - [ ] N_m3u8DL-RE 的进度显示（还没用真实 m3u8 测过）

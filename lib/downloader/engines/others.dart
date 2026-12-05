@@ -89,7 +89,7 @@ class GalleryDlEngine extends Engine {
   ReleaseSource get release => ReleaseSource(
         repo: 'gdl-org/builds',
         windowsAsset: RegExp(r'^gallery-dl_windows\.exe$'),
-        macX64Asset: RegExp(r'^gallery-dl_macos$'),
+        // 官方 macOS 版只有 M 芯片（arm64）的，Intel Mac 用 pip 安装喵～
         macArmAsset: RegExp(r'^gallery-dl_macos$'),
       );
 

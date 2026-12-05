@@ -65,6 +65,17 @@ class EngineManager extends ChangeNotifier {
       dirs.addAll(['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin']);
       final home = Platform.environment['HOME'];
       if (home != null) dirs.add(p.join(home, '.local', 'bin'));
+      // pip 装的命令（pip3 install gallery-dl）喵～
+      for (final base in [
+        if (home != null) p.join(home, 'Library', 'Python'),
+        '/Library/Frameworks/Python.framework/Versions',
+      ]) {
+        final d = Directory(base);
+        if (!d.existsSync()) continue;
+        for (final v in d.listSync().whereType<Directory>()) {
+          dirs.add(p.join(v.path, 'bin'));
+        }
+      }
     }
     return dirs;
   }
@@ -149,6 +160,7 @@ class EngineManager extends ChangeNotifier {
   String installHint(String id) => switch (id) {
         'ffmpeg' => Platform.isMacOS ? '在终端运行：brew install ffmpeg' : '',
         'aria2' => Platform.isMacOS ? '在终端运行：brew install aria2' : '',
+        'gallerydl' => Platform.isMacOS ? '在终端运行：pip3 install -U gallery-dl' : '',
         _ => '',
       };
 
@@ -305,6 +317,24 @@ class EngineManager extends ChangeNotifier {
         }
       }
       work.deleteSync(recursive: true);
+
+      // 装完先试运行一次：架构不对（比如 Intel Mac 装了 M 芯片版）就删掉喵～
+      final installed = src.copyWholeDir
+          ? p.join(AppPaths.engines.path, bin, exeName)
+          : p.join(AppPaths.engines.path, exeName);
+      final vArgs = id == 'ffmpeg' ? ['-version'] : engineById(id)!.versionArgs;
+      try {
+        final r = await Process.run(installed, vArgs).timeout(const Duration(seconds: 30));
+        if (r.exitCode != 0) throw r.exitCode;
+      } catch (_) {
+        final f = File(installed);
+        if (src.copyWholeDir) {
+          f.parent.deleteSync(recursive: true);
+        } else if (f.existsSync()) {
+          f.deleteSync();
+        }
+        throw '下载的程序在这台电脑上运行不了（可能是芯片架构不匹配）';
+      }
       s.message = '已安装 ${json['tag_name']}';
     } catch (e) {
       s.message = '安装失败：$e';

@@ -60,7 +60,7 @@ jobs:
 
       - name: Zip (免安装版)
         shell: pwsh
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "XHTI-Tools-${{ steps.ver.outputs.version }}-windows-x64-portable.zip"
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "XHTI-Fetch-${{ steps.ver.outputs.version }}-windows-x64-portable.zip"
 
       - name: Installer (Inno Setup)
         shell: pwsh
@@ -70,7 +70,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: XHTI-Tools-${{ steps.ver.outputs.version }}-windows
+          name: XHTI-Fetch-${{ steps.ver.outputs.version }}-windows
           path: |
             *.zip
             *.exe

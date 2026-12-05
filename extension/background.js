@@ -41,19 +41,22 @@ chrome.webRequest.onHeadersReceived.addListener(
     const size = Number(header('content-length')) || 0;
     withTab(d.tabId, async () => {
       const list = await getMedia(d.tabId);
-      // 分段流的每一段地址都不一样，只按路径去重喵～
-      const key = kind === '分段' ? d.url.split('?')[0] : d.url;
-      if (list.some((m) => m.key === key)) return;
       let tab = null;
       try {
         tab = await chrome.tabs.get(d.tabId);
       } catch (_) {}
+      const pageUrl = tab?.url || d.initiator || '';
+      // .m4s 是画面和声音拆开的分段流（B站等），单下一段没声音或没画面；
+      // 改成列一条「整页」，交给程序解析网页，自动选画质并合并音画喵～
+      const whole = kind === '分段';
+      const key = whole ? `page:${pageUrl}` : d.url;
+      if (list.some((m) => m.key === key)) return;
       list.unshift({
         key,
-        url: d.url,
-        kind,
-        size,
-        pageUrl: tab?.url || d.initiator || '',
+        url: whole ? pageUrl : d.url,
+        kind: whole ? '整页' : kind,
+        size: whole ? 0 : size,
+        pageUrl,
         pageTitle: tab?.title || '',
         time: Date.now(),
       });

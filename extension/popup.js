@@ -77,12 +77,12 @@ async function main() {
     li.title = m.url;
 
     const kind = document.createElement('span');
-    kind.className = m.kind === '分段' ? 'kind seg' : 'kind';
+    kind.className = m.kind === '整页' ? 'kind page' : 'kind';
     kind.textContent = m.kind;
 
     const name = document.createElement('span');
     name.className = 'name';
-    name.textContent = shortName(m.url);
+    name.textContent = m.kind === '整页' ? m.pageTitle || shortName(m.url) : shortName(m.url);
 
     const size = document.createElement('span');
     size.className = 'size';
@@ -91,7 +91,7 @@ async function main() {
     const get = document.createElement('button');
     get.className = 'get';
     get.textContent = '下载';
-    get.onclick = () => run(get, () => sendMedia(m), '已添加');
+    get.onclick = () => run(get, () => (m.kind === '整页' ? sendPage(m.url) : sendMedia(m)), '已添加');
 
     li.append(kind, name, size, get);
     ul.append(li);

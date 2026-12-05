@@ -131,10 +131,16 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
   }
 
   void _onMedia(String url, {Map<String, String>? headers}) {
-    final kind = classify(url);
+    var kind = classify(url);
     if (kind == null) return;
-    // 去掉同一个分段的重复（只看路径）
-    final key = kind == '分段' ? url.split('?').first : url;
+    // .m4s 是画面和声音拆开的分段流（B站等），单下一段没声音或没画面；
+    // 改成列一条「整页」，下载时解析整个网页，自动合并音画喵～
+    if (kind == '分段') {
+      if (_pageUrl.isEmpty) return;
+      kind = '整页';
+      url = _pageUrl;
+    }
+    final key = kind == '整页' ? 'page:$url' : url;
     if (_foundUrls.contains(key)) return;
     _foundUrls.add(key);
     final m = SniffedMedia(url, kind, _pageUrl, _pageTitle);
@@ -174,6 +180,11 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
   }
 
   Future<void> _downloadMedia(SniffedMedia m) async {
+    if (m.kind == '整页') {
+      App.queue.add(m.url); // 自动选内核，和粘贴网址一样喵～
+      if (mounted) toast(context, '已添加');
+      return;
+    }
     final headers = await _headersFor(m);
     final engine = switch (m.kind) {
       'm3u8' || 'mpd' => 'm3u8',
@@ -511,6 +522,7 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
                         final m = _found[i];
                         final color = switch (m.kind) {
                           'm3u8' || 'mpd' => XColors.gold,
+                          '整页' => XColors.navy,
                           '视频' => XColors.green,
                           '音频' => XColors.blue,
                           _ => XColors.dim,
@@ -530,7 +542,9 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
                                 message: m.url,
                                 waitDuration: const Duration(milliseconds: 500),
                                 child: Text(
-                                  Uri.tryParse(m.url)?.pathSegments.lastOrNull ?? m.url,
+                                  m.kind == '整页' && m.pageTitle.isNotEmpty
+                                      ? m.pageTitle
+                                      : Uri.tryParse(m.url)?.pathSegments.lastOrNull ?? m.url,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontSize: 12),

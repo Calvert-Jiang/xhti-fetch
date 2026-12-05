@@ -33,7 +33,7 @@ header {
   border-bottom: 1px solid var(--line);
 }
 header img { border-radius: 5px; }
-.brand { font-family: var(--serif); font-size: 15px; font-weight: 600; letter-spacing: .3px; }
+.brand { font-family: var(--sans); font-size: 14px; font-weight: 600; letter-spacing: .2px; }
 .status { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
 .status.on { background: var(--green); }
 
@@ -113,7 +113,7 @@ li:hover { background: rgba(0, 0, 0, .035); }
   background: var(--gold-soft);
   color: var(--gold);
 }
-.kind.seg { background: #ECE9E2; color: var(--mute); }
+.kind.page { background: #E6EAF2; color: var(--navy); }
 
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .size { flex: none; color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }

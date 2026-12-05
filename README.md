@@ -18,7 +18,24 @@ XHTI Tools 系列的第一个工具：一个**多内核**的视频 / 图集 / �
 
 到 [Releases](../../releases) 下载 Windows 安装包（`-setup.exe`）或免安装版（`-portable.zip`）。
 
-第一次打开后，到「设置 → 内核」点「全部安装 / 更新」。
+Windows 安装包自带 yt-dlp、lux、aria2、ffmpeg，装好就能用。macOS 版第一次打开后，到「设置 → 内核」点「全部安装 / 更新」。
+
+## 浏览器插件
+
+装上以后，在任何网页上点工具栏的 XHTI Fetch 图标：
+
+- **下载此页**：把当前网页交给 XHTI Fetch（自动选内核、自动用已保存的账号）
+- **同步登录**：把这个网站在浏览器里的登录状态存进 XHTI Fetch 的「账号」，不用再在内置浏览器里登录一遍
+- **网页里的视频**：列出当前页面加载过的视频地址，点「下载」
+- 右键菜单也能用：「用 XHTI Fetch 下载此页 / 链接 / 视频」
+
+安装（Chrome、Edge 都一样）：
+
+1. 到 [Releases](../../releases) 下载 `…-browser-extension.zip`，解压到一个以后不会删的文件夹
+2. 浏览器打开 `chrome://extensions`（Edge 是 `edge://extensions`），打开右上角的「开发者模式」
+3. 点「加载已解压的扩展程序」，选刚才解压的文件夹
+
+插件只和本机的 XHTI Fetch 通信（`127.0.0.1`），程序要开着才能用。
 
 ## 开发
 

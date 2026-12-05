@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'core/bridge.dart';
 import 'core/settings.dart';
 import 'downloader/engine_manager.dart';
 import 'downloader/queue.dart';
@@ -12,10 +13,12 @@ class App {
   static final accounts = AccountStore();
   static final rules = RuleStore();
   static final queue = DownloadQueue(settings, engines, accounts, rules);
+  static final bridge = Bridge(queue, accounts);
 
   static Future<void> init() async {
     await settings.load();
     await Future.wait([accounts.load(), rules.load(), queue.load()]);
-    unawaited(engines.ready); // 在后台检测内核，不挡住界面喵～
+    unawaited(engines.ready);
+    await bridge.start(); // 给浏览器插件用的本机接口喵～ // 在后台检测内核，不挡住界面喵～
   }
 }

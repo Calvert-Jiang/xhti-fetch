@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "XHTI Fetch",
+  "short_name": "XHTI Fetch",
+  "version": "0.1.2",
+  "description": "把网页和视频发给 XHTI Fetch 下载，并同步登录状态。",
+  "homepage_url": "https://github.com/Calvert-Jiang/xhti-fetch",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "XHTI Fetch",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": ["webRequest", "cookies", "storage", "contextMenus", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "minimum_chrome_version": "110"
+}

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -26,9 +27,13 @@ class FetchApp extends StatelessWidget {
         title: 'XHTI Fetch',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
+        scaffoldMessengerKey: messengerKey,
         home: const Shell(),
       );
 }
+
+/// 不在页面里也能弹提示（浏览器插件发来任务时用）喵～
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 /// macOS 标题栏是透明的，内容要给左上角的红绿灯留位置喵～
 double get titleBarInset => Platform.isMacOS ? 28 : 0;
@@ -53,6 +58,25 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   final _pages = const [DownloadPage(), BrowserPage(), SettingsPage()];
+  StreamSubscription<String>? _bridgeSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // 插件发来下载任务时切到下载页并提示喵～
+    _bridgeSub = App.bridge.events.stream.listen((msg) {
+      if (msg == '已添加') Shell.index.value = 0;
+      messengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('浏览器插件：$msg'), duration: const Duration(seconds: 2)));
+    });
+  }
+
+  @override
+  void dispose() {
+    _bridgeSub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

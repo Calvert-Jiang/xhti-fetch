@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon32.png" alt="" width="22" height="22">
+    <span class="brand">XHTI Fetch</span>
+    <span id="status" class="status"></span>
+  </header>
+
+  <section id="offline" class="offline" hidden>
+    <p>XHTI Fetch 没有打开</p>
+  </section>
+
+  <main id="main">
+    <div class="page">
+      <div id="title" class="title"></div>
+      <div class="row">
+        <button id="download" class="primary">下载此页</button>
+        <button id="login" class="ghost">同步登录</button>
+      </div>
+    </div>
+
+    <h2 id="mediaHead" hidden>网页里的视频</h2>
+    <ul id="media"></ul>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

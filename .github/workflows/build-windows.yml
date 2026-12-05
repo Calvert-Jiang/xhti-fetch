@@ -62,6 +62,10 @@ jobs:
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "XHTI-Fetch-${{ steps.ver.outputs.version }}-windows-x64-portable.zip"
 
+      - name: Zip (浏览器插件)
+        shell: pwsh
+        run: Compress-Archive -Path extension/* -DestinationPath "XHTI-Fetch-${{ steps.ver.outputs.version }}-browser-extension.zip"
+
       - name: Installer (Inno Setup)
         shell: pwsh
         run: |

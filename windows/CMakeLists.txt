@@ -10,6 +10,9 @@ set(BINARY_NAME "xhti_fetch")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
+# 新版 Visual Studio 把 flutter_inappwebview 用到的旧协程头文件当成错误，打开微软给的兼容开关喵～
+add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
+
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)

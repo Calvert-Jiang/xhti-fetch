@@ -196,12 +196,12 @@ class EngineManager extends ChangeNotifier {
         'ffmpeg' => Platform.isMacOS
             ? '在终端运行：brew install ffmpeg'
             : Platform.isLinux
-                ? '用系统的软件包管理器安装 ffmpeg'
+                ? '请使用系统软件包管理器安装 ffmpeg'
                 : '',
         'aria2' => Platform.isMacOS
             ? '在终端运行：brew install aria2'
             : Platform.isLinux
-                ? '用系统的软件包管理器安装 aria2'
+                ? '请使用系统软件包管理器安装 aria2'
                 : '',
         'gallerydl' => Platform.isWindows ? '' : '在终端运行：pip3 install -U gallery-dl',
         _ => '',
@@ -226,7 +226,7 @@ class EngineManager extends ChangeNotifier {
                 a['browser_download_url'] as String, (a['size'] as num?)?.toInt() ?? 0);
           }
         }
-        throw '发布页里没找到适合本机的文件';
+        throw '发布页中没有适用于本机的文件';
       }
     } on String {
       rethrow;
@@ -243,7 +243,7 @@ class EngineManager extends ChangeNotifier {
         final r = await c.send(req).timeout(const Duration(seconds: 20));
         final loc = r.headers['location'] ?? '';
         tag = Uri.decodeComponent(loc.split('/releases/tag/').last);
-        if (!loc.contains('/releases/tag/') || tag.isEmpty) throw '查不到最新版本（网络问题？）';
+        if (!loc.contains('/releases/tag/') || tag.isEmpty) throw '无法获取最新版本，请检查网络';
       } finally {
         c.close();
       }
@@ -251,13 +251,13 @@ class EngineManager extends ChangeNotifier {
     final page = await http
         .get(Uri.parse('https://github.com/${src.repo}/releases/expanded_assets/$tag'), headers: ua)
         .timeout(const Duration(seconds: 30));
-    if (page.statusCode != 200) throw 'GitHub 返回 ${page.statusCode}，稍后再试';
+    if (page.statusCode != 200) throw 'GitHub 返回 ${page.statusCode}，请稍后重试';
     for (final m in RegExp(r'href="(/[^"]+/releases/download/[^"]+)"').allMatches(page.body)) {
       final path = m.group(1)!;
       final name = Uri.decodeComponent(path.split('/').last);
       if (assetRe.hasMatch(name)) return _Asset(tag, name, 'https://github.com$path', 0);
     }
-    throw '发布页里没找到适合本机的文件';
+    throw '发布页中没有适用于本机的文件';
   }
 
   /// 从 GitHub 官方发布页下载并安装（或更新）内核。
@@ -283,7 +283,7 @@ class EngineManager extends ChangeNotifier {
             : (_isMacArm ? src.macArmAsset : src.macX64Asset);
         bin = e.binaryName;
       }
-      if (assetRe == null) throw '这个系统没有官方安装包';
+      if (assetRe == null) throw '当前系统没有官方安装包';
 
       final rel = await _findRelease(src, assetRe);
       final json = {'tag_name': rel.tag};
@@ -336,7 +336,7 @@ class EngineManager extends ChangeNotifier {
             .whereType<File>()
             .map((f) => f.path)
             .firstWhere((f) => p.basename(f).toLowerCase() == exeName.toLowerCase(),
-                orElse: () => throw '压缩包里没找到 $exeName');
+                orElse: () => throw '压缩包中未找到 $exeName');
       } else {
         found = file.path; // 直接就是可执行文件
       }
@@ -376,7 +376,7 @@ class EngineManager extends ChangeNotifier {
         } else if (f.existsSync()) {
           f.deleteSync();
         }
-        throw '下载的程序在这台电脑上运行不了（可能是芯片架构不匹配）';
+        throw '下载的程序无法在本机运行（可能是处理器架构不匹配）';
       }
       s.message = '已安装 ${json['tag_name']}';
     } catch (e) {

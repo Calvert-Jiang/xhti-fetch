@@ -269,7 +269,7 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
     }
     if (!mounted) return;
     if (all.isEmpty) {
-      toast(context, '这个网站还没有登录信息，先在网页里登录');
+      toast(context, '该网站暂无登录信息，请先在网页中登录');
       return;
     }
     final existing = App.accounts.accounts.where((a) => a.domain == domain).toList();
@@ -288,8 +288,8 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('读取到 ${all.length} 条 Cookie。保存后，下载这个网站的视频会自动带上登录状态。'
-                    '登录信息只存在这台电脑上。',
+                Text('已读取 ${all.length} 条 Cookie。保存后，下载该网站的视频时将自动使用此登录状态。'
+                    '登录信息仅保存在本机。',
                     style: const TextStyle(color: XColors.textMuted, fontSize: 13)),
                 const SizedBox(height: 14),
                 if (existing.isNotEmpty) ...[
@@ -305,7 +305,7 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
                   ),
                   const SizedBox(height: 12),
                 ],
-                TextField(controller: nameCtl, decoration: const InputDecoration(labelText: '账号名称（自己认得就行）')),
+                TextField(controller: nameCtl, decoration: const InputDecoration(labelText: '账号名称')),
                 const SizedBox(height: 12),
                 TextField(controller: domainCtl, decoration: const InputDecoration(labelText: '适用网站域名')),
               ],
@@ -459,7 +459,7 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
               ),
               if (Platform.isWindows && webViewEnvironment == null) ...[
                 const SizedBox(height: 18),
-                const Text('没有检测到 Microsoft Edge WebView2 运行库，内置浏览器可能打不开。',
+                const Text('未检测到 Microsoft Edge WebView2 运行库，内置浏览器可能无法使用。',
                     style: TextStyle(color: XColors.red, fontSize: 12)),
               ],
             ],
@@ -548,7 +548,7 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
               child: Row(children: [
-                const Text('网页里的视频', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                const Text('页面中的视频', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
                 const Spacer(),
                 TextButton(
                   onPressed: _found.isEmpty

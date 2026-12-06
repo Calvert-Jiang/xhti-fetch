@@ -84,7 +84,7 @@ class AccountsPage extends StatelessWidget {
                 style: const TextStyle(fontSize: 12),
                 decoration: InputDecoration(
                   labelText: edit == null ? 'Cookie' : 'Cookie（留空 = 不修改）',
-                  hintText: '粘贴「name=value; name2=value2」，或者 cookies.txt 的全部内容',
+                  hintText: '粘贴「name=value; name2=value2」格式的内容，或 cookies.txt 的全部内容',
                   alignLabelWithHint: true,
                 ),
               ),
@@ -100,7 +100,7 @@ class AccountsPage extends StatelessWidget {
     if (ok != true) return;
     final d = domain.text.trim().replaceFirst(RegExp(r'^https?://'), '').split('/').first;
     if (d.isEmpty) {
-      if (context.mounted) toast(context, '要填写网站域名');
+      if (context.mounted) toast(context, '请填写网站域名');
       return;
     }
     final text = cookie.text.trim();
@@ -109,7 +109,7 @@ class AccountsPage extends StatelessWidget {
       cookies = text.contains('\t') ? parseNetscape(text) : parseHeader(text, d);
     }
     if (cookies.isEmpty) {
-      if (context.mounted) toast(context, '没有读到有效的 Cookie');
+      if (context.mounted) toast(context, '未读取到有效的 Cookie');
       return;
     }
     await App.accounts.upsert(
@@ -131,7 +131,7 @@ class AccountsPage extends StatelessWidget {
     if (file == null) return;
     final cookies = parseNetscape(await file.readAsString());
     if (cookies.isEmpty) {
-      if (context.mounted) toast(context, '这个文件不是 Netscape 格式的 cookies.txt');
+      if (context.mounted) toast(context, '该文件不是 Netscape 格式的 cookies.txt');
       return;
     }
     // 按主域名分组，每个网站一个账号
@@ -145,7 +145,7 @@ class AccountsPage extends StatelessWidget {
     for (final e in groups.entries) {
       await App.accounts.upsert(SiteAccount(id: newId(), name: '${e.key}（导入）', domain: e.key, cookies: e.value));
     }
-    if (context.mounted) toast(context, '导入了 ${groups.length} 个网站的登录信息');
+    if (context.mounted) toast(context, '已导入 ${groups.length} 个网站的登录信息');
   }
 
   @override
@@ -172,7 +172,7 @@ class AccountsPage extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: () => Shell.index.value = 1,
                   icon: const Icon(Icons.login_rounded, size: 17),
-                  label: const Text('在浏览器里登录'),
+                  label: const Text('在浏览器中登录'),
                 ),
             ],
           ),
@@ -185,7 +185,7 @@ class AccountsPage extends StatelessWidget {
               if (list.isEmpty) {
                 return const Center(
                   child: Text(
-                    '在「浏览器」里登录网站后，点「保存登录」',
+                    '在「浏览器」中登录网站后，点击「保存登录」',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: XColors.dim, height: 1.7),
                   ),

@@ -9,7 +9,7 @@ class YtDlpEngine extends Engine {
   @override
   String get name => 'yt-dlp';
   @override
-  String get description => '通用主力，支持上千个视频网站';
+  String get description => '通用下载内核，支持上千个视频网站';
   @override
   String get binaryName => 'yt-dlp';
   @override
@@ -90,7 +90,7 @@ class YtDlpEngine extends Engine {
       formatFor(task.quality),
       // 同样清晰度下优先用户选的编码（默认 H.264：Windows 自带播放器和剪辑软件对 AV1 支持不好）喵～
       '-S',
-      ['res', 'fps', vcodec, acodec].where((e) => e.isNotEmpty).join(','),
+      ['res', vcodec, 'fps', acodec].where((e) => e.isNotEmpty).join(','),
       '-R', '${prefs.retries}',
       '--fragment-retries', '${prefs.retries}',
     ];
@@ -121,7 +121,8 @@ class YtDlpEngine extends Engine {
       args.addAll(['--ffmpeg-location', p.dirname(ctx.ffmpegPath!)]);
     }
     final n = '${prefs.threads}';
-    if (ctx.aria2Path != null) {
+    // B站弹幕 xml 是 deflate 压缩的，aria2 解不开会让整个任务算失败，所以下弹幕时不借 aria2 喵～
+    if (ctx.aria2Path != null && !task.danmaku) {
       // 普通文件交给 aria2 多线程；m3u8 / dash 分段还是用自带的喵～
       final x = prefs.threads > 16 ? 16 : prefs.threads; // aria2 每台服务器最多 16 个连接喵～
       args.addAll([

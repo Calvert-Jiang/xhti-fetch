@@ -1,7 +1,7 @@
 name: xhti_fetch
 description: "XHTI Fetch（星晖下载）- XHTI Tools 系列的多内核下载器"
 publish_to: 'none'
-version: 0.2.3+1
+version: 0.2.4+1
 
 environment:
   sdk: ^3.13.7

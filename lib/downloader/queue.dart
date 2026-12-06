@@ -58,6 +58,13 @@ class DownloadQueue extends ChangeNotifier {
         AppPaths.tasksFile, jsonEncode(tasks.map((t) => t.toJson()).toList()));
   }
 
+  /// 从一段文字里找出所有网址（去掉结尾的中文标点）喵～
+  static List<String> extractUrls(String text) => RegExp(r'https?://[^\s"<>]+')
+      .allMatches(text)
+      .map((m) => m.group(0)!.replaceFirst(RegExp(r'[，。、；）)]+$'), ''))
+      .toSet()
+      .toList();
+
   /// 添加任务。urls 可以是一段粘贴的文字，里面每个网址都会变成一个任务。
   List<DownloadTask> addFromText(
     String text, {
@@ -68,13 +75,8 @@ class DownloadQueue extends ChangeNotifier {
     String? engine,
     String? accountId,
   }) {
-    final urls = RegExp(r'https?://[^\s"<>]+')
-        .allMatches(text)
-        .map((m) => m.group(0)!.replaceFirst(RegExp(r'[，。、；）)]+$'), ''))
-        .toSet()
-        .toList();
     return [
-      for (final u in urls)
+      for (final u in extractUrls(text))
         add(u,
             quality: quality,
             codec: codec,
@@ -264,7 +266,7 @@ class DownloadQueue extends ChangeNotifier {
       }
       final reason = _lastError(t.log);
       t.attempts.add('${engine.name}：失败${reason.isEmpty ? '' : '（$reason）'}');
-      if (plan.engines.last != id) t.addLog('» ${engine.name} 失败，换下一个内核');
+      if (plan.engines.last != id) t.addLog('» ${engine.name} 失败，切换到下一个内核');
     }
 
     try {
@@ -281,10 +283,10 @@ class DownloadQueue extends ChangeNotifier {
     } else {
       t.status = TaskStatus.failed;
       t.error = t.attempts.isEmpty
-          ? '没有可用的内核，请到「内核」页面安装'
+          ? '没有可用的内核，请在「内核」页面安装'
           : (t.attempts.every((a) => a.contains('未安装'))
-              ? '需要的内核都没安装：${plan.engines.map((e) => engineById(e)?.name ?? e).join('、')}'
-              : _lastError(t.log).ifEmpty('所有内核都下载失败，点「日志」看详细原因'));
+              ? '所需内核均未安装：${plan.engines.map((e) => engineById(e)?.name ?? e).join('、')}'
+              : _lastError(t.log).ifEmpty('所有内核均下载失败，请查看详细日志'));
     }
     _changed(persist: true);
     notifyListeners();
@@ -310,7 +312,7 @@ class DownloadQueue extends ChangeNotifier {
     final ff = engines.ffmpegPath;
     if (ff == null) {
       t.attempts.add('ffmpeg：未安装');
-      t.addLog('» 合并画面和声音需要 ffmpeg，请到「内核」页面安装');
+      t.addLog('» 合并音视频需要 ffmpeg，请在「内核」页面安装');
       return false;
     }
     final out = uniqueOutput(t.outputDir, t.title ?? 'video', '.mp4');
@@ -343,7 +345,7 @@ class DownloadQueue extends ChangeNotifier {
       t.outputFile = out;
       t.attempts.add('${t.engineUsed}：成功');
     } else {
-      t.attempts.add('${t.engineUsed}：失败（${_lastError(t.log).ifEmpty('地址可能已过期，回到网页刷新后再试')}）');
+      t.attempts.add('${t.engineUsed}：失败（${_lastError(t.log).ifEmpty('地址可能已失效，请刷新网页后重试')}）');
       try {
         if (File(out).existsSync()) File(out).deleteSync();
       } catch (_) {}

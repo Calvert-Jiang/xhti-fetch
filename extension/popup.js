@@ -46,7 +46,7 @@ async function main() {
   $('status').classList.toggle('on', !!app?.paired);
   $('status').title = app?.paired ? '已连接' : '未连接';
   $('offline').hidden = !!app && !app.old;
-  if (app?.old) $('offlineText').textContent = `XHTI Fetch ${app.version} 太旧，请更新到最新版`;
+  if (app?.old) $('offlineText').textContent = `XHTI Fetch ${app.version} 版本过旧，请更新至最新版本`;
   $('pair').hidden = !app || app.old || app.paired;
   $('main').hidden = !app?.paired;
   if (!app || app.old) return;
@@ -55,7 +55,7 @@ async function main() {
     return;
   }
 
-  $('title').textContent = isWeb ? tab.title || tab.url : '这个页面不能下载';
+  $('title').textContent = isWeb ? tab.title || tab.url : '当前页面无法下载';
   $('download').disabled = !isWeb;
   $('login').disabled = !isWeb;
 
@@ -115,7 +115,7 @@ async function main() {
 // 切到程序看配对码时这个弹窗会被浏览器关掉，再点开插件会直接回到输入框喵～
 async function setupPair() {
   const showInput = () => {
-    $('pairText').textContent = '输入 XHTI Fetch 里显示的配对码';
+    $('pairText').textContent = '请输入 XHTI Fetch 中显示的配对码';
     $('pairBtn').hidden = true;
     $('codeForm').hidden = false;
     $('code').focus();

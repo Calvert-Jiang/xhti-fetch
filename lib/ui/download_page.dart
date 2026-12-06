@@ -5,8 +5,10 @@ import '../app_state.dart';
 import '../core/settings.dart';
 import '../core/theme.dart';
 import '../downloader/models.dart';
+import '../downloader/queue.dart';
 import '../main.dart';
 import 'common.dart';
+import 'playlist_dialog.dart';
 
 enum _Filter { all, active, done }
 
@@ -19,7 +21,6 @@ class DownloadPage extends StatefulWidget {
 
 class _DownloadPageState extends State<DownloadPage> {
   final _input = TextEditingController();
-  final _items = TextEditingController(); // 整个列表时下哪几集喵～
   final _focus = FocusNode();
   String _account = 'auto';
   _Filter _filter = _Filter.all;
@@ -53,19 +54,15 @@ class _DownloadPageState extends State<DownloadPage> {
     if (mounted) setState(() => _clipUrl = known ? null : url);
   }
 
-  void _start([String? text]) {
+  Future<void> _start([String? text]) async {
     final src = (text ?? _input.text).trim();
     if (src.isEmpty) {
       _focus.requestFocus();
       return;
     }
-    final added = App.queue.addFromText(
-      src,
-      playlistItems: App.settings.allowPlaylist ? _items.text : '',
-      accountId: _account == 'auto' ? null : _account,
-    );
-    if (added.isEmpty) {
-      toast(context, '没有找到链接，链接要以 http:// 或 https:// 开头');
+    final urls = DownloadQueue.extractUrls(src);
+    if (urls.isEmpty) {
+      toast(context, '未识别到链接，请输入以 http:// 或 https:// 开头的网址');
       return;
     }
     if (text == null) _input.clear();
@@ -74,6 +71,18 @@ class _DownloadPageState extends State<DownloadPage> {
       _clipUrl = null;
       _filter = _Filter.all;
     });
+    final account = _account == 'auto' ? null : _account;
+    for (final u in urls) {
+      if (!App.settings.allowPlaylist) {
+        App.queue.add(u, accountId: account);
+        continue;
+      }
+      // 合集先列出来让用户勾选喵～
+      final pick = await pickPlaylist(context, u);
+      if (!mounted) return;
+      if (pick == null) continue;
+      App.queue.add(u, playlist: pick.playlist, playlistItems: pick.items, accountId: account);
+    }
   }
 
   List<DownloadTask> _visible() {
@@ -139,7 +148,7 @@ class _DownloadPageState extends State<DownloadPage> {
               if (App.queue.tasks.isEmpty) return const _EmptyState();
               if (tasks.isEmpty) {
                 return Center(
-                  child: Text(_filter == _Filter.done ? '还没有下载完成的' : '没有进行中的任务',
+                  child: Text(_filter == _Filter.done ? '暂无已完成的任务' : '暂无进行中的任务',
                       style: const TextStyle(color: XColors.dim, fontSize: 13)),
                 );
               }
@@ -185,7 +194,7 @@ class _DownloadPageState extends State<DownloadPage> {
                 maxLines: 4,
                 style: const TextStyle(fontSize: 14.5),
                 decoration: const InputDecoration(
-                  hintText: '粘贴链接，可以一次粘贴多个',
+                  hintText: '粘贴视频链接，支持多个',
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -235,27 +244,12 @@ class _DownloadPageState extends State<DownloadPage> {
           TextMenu<bool>(
             icon: Icons.playlist_play_rounded,
             value: s.allowPlaylist,
-            items: const {false: '只下这一个', true: '整个列表'},
+            items: const {false: '单个视频', true: '合集'},
             onChanged: (v) => set(() => s.allowPlaylist = v),
           ),
-          if (s.allowPlaylist)
-            SizedBox(
-              width: 116,
-              height: 30,
-              child: TextField(
-                controller: _items,
-                style: const TextStyle(fontSize: 12.5),
-                decoration: const InputDecoration(
-                  hintText: '全部集数',
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                ),
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9,\-: ]'))],
-              ),
-            ),
           CheckMenu(
             icon: Icons.closed_caption_outlined,
-            emptyLabel: '不要字幕和封面',
+            emptyLabel: '无附加内容',
             items: {'字幕': s.wantSubs, '弹幕': s.wantDanmaku, '封面': s.wantCover},
             onChanged: (name, v) => set(() {
               switch (name) {
@@ -272,8 +266,8 @@ class _DownloadPageState extends State<DownloadPage> {
             icon: Icons.key_outlined,
             value: _account,
             items: {
-              'auto': '自动登录',
-              'none': '不登录',
+              'auto': '自动匹配账号',
+              'none': '不使用账号',
               for (final a in App.accounts.accounts) a.id: a.name,
             },
             onChanged: (v) => setState(() => _account = v),
@@ -297,7 +291,7 @@ class _DownloadPageState extends State<DownloadPage> {
         child: Row(children: [
           const Icon(Icons.content_paste_rounded, size: 16, color: XColors.gold),
           const SizedBox(width: 10),
-          const Text('剪贴板里有链接', style: TextStyle(fontSize: 13, color: XColors.gold, fontWeight: FontWeight.w600)),
+          const Text('剪贴板中有链接', style: TextStyle(fontSize: 13, color: XColors.gold, fontWeight: FontWeight.w600)),
           const SizedBox(width: 10),
           Expanded(
             child: Text(_clipUrl!,
@@ -313,7 +307,7 @@ class _DownloadPageState extends State<DownloadPage> {
           FilledButton(
             onPressed: () => _start(_clipUrl),
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
-            child: const Text('下载它'),
+            child: const Text('下载'),
           ),
         ]),
       );
@@ -383,7 +377,7 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) => Center(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 60),
-          child: Text('把链接交给我。', style: serif(22, weight: FontWeight.w500, color: XColors.dim)),
+          child: Text('暂无下载任务', style: serif(22, weight: FontWeight.w500, color: XColors.dim)),
         ),
       );
 }
@@ -529,7 +523,7 @@ class _TaskRowState extends State<TaskRow> {
             child: Text(t.progress >= 0 ? '${(t.progress * 100).toStringAsFixed(0)}%' : '准备中', style: muted),
           ),
           if (t.speed.isNotEmpty) SizedBox(width: 96, child: Text(t.speed, style: muted)),
-          if (t.eta.isNotEmpty) Text('还剩 ${t.eta}', style: muted),
+          if (t.eta.isNotEmpty) Text('剩余 ${t.eta}', style: muted),
         ]);
     }
   }
@@ -551,7 +545,7 @@ class _TaskRowState extends State<TaskRow> {
       if (t.status.isActive || t.status == TaskStatus.queued)
         btn(Icons.pause_circle_outline_rounded, '停止', () => App.queue.cancel(t)),
       btn(Icons.receipt_long_outlined, '详细日志', () => showDialog(context: context, builder: (_) => LogDialog(task: t))),
-      btn(Icons.close_rounded, '从列表移除', () => App.queue.remove(t)),
+      btn(Icons.close_rounded, '移除任务', () => App.queue.remove(t)),
     ];
   }
 }
@@ -596,7 +590,7 @@ class LogDialog extends StatelessWidget {
         final text = [
           '网址：${task.url}',
           if (task.outputFile != null) '文件：${task.outputFile}',
-          if (task.attempts.isNotEmpty) '尝试过的内核：\n  ${task.attempts.join('\n  ')}',
+          if (task.attempts.isNotEmpty) '已尝试的内核：\n  ${task.attempts.join('\n  ')}',
           '',
           ...task.log,
         ].join('\n');

@@ -145,7 +145,7 @@ class M3u8Engine extends Engine {
   @override
   String get name => 'N_m3u8DL-RE';
   @override
-  String get description => 'm3u8 / mpd 分段视频，网课和小网站常用';
+  String get description => 'm3u8 / mpd 分段视频，常见于网课和小型网站';
   @override
   String get binaryName => 'N_m3u8DL-RE';
   @override
@@ -225,7 +225,7 @@ class Aria2Engine extends Engine {
   @override
   String get name => 'aria2';
   @override
-  String get description => '直链多线程加速（.mp4、.zip 等文件地址）';
+  String get description => '直链多线程下载（.mp4、.zip 等文件地址）';
   @override
   String get binaryName => 'aria2c';
   @override

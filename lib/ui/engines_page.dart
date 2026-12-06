@@ -49,7 +49,7 @@ class EnginesPage extends StatelessWidget {
                 _EngineTile(
                   id: 'ffmpeg',
                   name: 'ffmpeg',
-                  desc: '合并音视频、转换格式（不负责下载，但 B站等网站必须有它）',
+                  desc: '用于合并音视频与转换格式（下载 B站等网站视频时必需）',
                   homepage: 'https://ffmpeg.org',
                 ),
               ],

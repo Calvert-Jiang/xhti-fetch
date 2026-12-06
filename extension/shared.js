@@ -44,9 +44,9 @@ export async function findApp() {
 
 async function post(path, body, { needPair = true, timeout = 15000 } = {}) {
   const app = await findApp();
-  if (!app) throw new Error('XHTI Fetch 没有打开');
-  if (app.old) throw new Error('XHTI Fetch 版本太旧，请更新');
-  if (needPair && !app.paired) throw new Error('还没配对');
+  if (!app) throw new Error('XHTI Fetch 未运行');
+  if (app.old) throw new Error('XHTI Fetch 版本过旧，请更新');
+  if (needPair && !app.paired) throw new Error('尚未配对');
   const r = await fetch(`http://127.0.0.1:${app.port}${path}`, {
     method: 'POST',
     headers: headers(await getToken(), true),
@@ -55,7 +55,7 @@ async function post(path, body, { needPair = true, timeout = 15000 } = {}) {
   });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) await chrome.storage.local.remove('token');
-  if (!r.ok || j.ok === false) throw new Error(j.error || `出错了（${r.status}）`);
+  if (!r.ok || j.ok === false) throw new Error(j.error || `请求失败（${r.status}）`);
   return j;
 }
 
@@ -75,7 +75,7 @@ export async function pendingPair() {
 /** 配对第二步：输入程序里显示的配对码，对了就拿到密钥喵～ */
 export async function confirmPair(code) {
   const p = await pendingPair();
-  if (!p) throw new Error('配对已失效，请重新点「配对」');
+  if (!p) throw new Error('配对已失效，请重新配对');
   try {
     const j = await post('/pair/confirm', { id: p.id, code }, { needPair: false });
     await chrome.storage.local.set({ token: j.token });
@@ -129,7 +129,7 @@ export async function syncLogin(pageUrl) {
   const host = new URL(pageUrl).hostname;
   const domain = baseDomain(host);
   const cookies = await chrome.cookies.getAll({ domain });
-  if (!cookies.length) throw new Error('这个网站还没有登录信息');
+  if (!cookies.length) throw new Error('该网站暂无登录信息');
   return post('/account', {
     domain,
     cookies: cookies.map((c) => ({

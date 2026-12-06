@@ -49,11 +49,11 @@ class _RulesPageState extends State<RulesPage> {
                     controller: pattern,
                     decoration: const InputDecoration(
                       labelText: '网址匹配',
-                      hintText: '例如 *bilibili.com/video/*，* 表示任意文字；只写 douyin 也行',
+                      hintText: '例如 *bilibili.com/video/*（* 匹配任意字符），也可只填写 douyin',
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('内核顺序（从上往下试，前一个失败就换下一个）',
+                  const Text('内核顺序（自上而下依次尝试，失败时自动切换）',
                       style: TextStyle(color: XColors.textMuted, fontSize: 12.5)),
                   const SizedBox(height: 8),
                   Container(
@@ -109,7 +109,7 @@ class _RulesPageState extends State<RulesPage> {
                     onChanged: (v) => setD(() => account = v),
                   ),
                   const SizedBox(height: 16),
-                  const Text('额外命令行参数（高级，可留空）',
+                  const Text('附加命令行参数（可选）',
                       style: TextStyle(color: XColors.textMuted, fontSize: 12.5)),
                   const SizedBox(height: 8),
                   for (final id in engines) ...[
@@ -136,7 +136,7 @@ class _RulesPageState extends State<RulesPage> {
     );
     if (ok != true) return;
     if (pattern.text.trim().isEmpty || engines.isEmpty) {
-      if (mounted) toast(context, '网址匹配和内核都不能为空');
+      if (mounted) toast(context, '网址匹配与内核均不能为空');
       return;
     }
     r
@@ -157,7 +157,7 @@ class _RulesPageState extends State<RulesPage> {
         'm3u8' => '例如 --thread-count 16',
         'aria2' => '例如 -x 16',
         'gallerydl' => '例如 --range 1-20',
-        'lux' => '例如 -C（同时下字幕）',
+        'lux' => '例如 -C（同时下载字幕）',
         _ => '',
       };
 
@@ -189,14 +189,14 @@ class _RulesPageState extends State<RulesPage> {
                     controller: _test,
                     style: const TextStyle(fontSize: 13),
                     decoration: const InputDecoration(
-                      hintText: '测试：粘贴一个网址，看看会用哪条规则、哪些内核',
+                      hintText: '输入网址，测试匹配的规则与内核',
                       prefixIcon: Icon(Icons.science_outlined, size: 18),
                     ),
                   ),
                   if (plan != null) ...[
                     const SizedBox(height: 8),
                     Text(
-                      '${rule == null ? '没有规则命中，使用默认顺序' : '命中规则「${rule.name}」'}：${_engineNames(plan.engines)}',
+                      '${rule == null ? '未匹配到规则，使用默认顺序' : '命中规则「${rule.name}」'}：${_engineNames(plan.engines)}',
                       style: const TextStyle(fontSize: 12.5, color: XColors.gold),
                     ),
                   ],

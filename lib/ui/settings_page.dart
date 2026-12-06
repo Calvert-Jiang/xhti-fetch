@@ -156,7 +156,7 @@ class _GeneralState extends State<_General> {
               ),
               const Divider(),
               row(
-                '只要音频时',
+                '音频格式',
                 null,
                 TextMenu<String>(
                     value: s.audioFormat, items: audioFormatOptions, onChanged: (v) => set(() => s.audioFormat = v)),
@@ -175,15 +175,15 @@ class _GeneralState extends State<_General> {
                 TextMenu<String>(value: s.subLangs, items: subLangOptions, onChanged: (v) => set(() => s.subLangs = v)),
               ),
               const Divider(),
-              row('字幕放进视频里', null, Switch(value: s.embedSubs, onChanged: (v) => set(() => s.embedSubs = v))),
+              row('将字幕嵌入视频', null, Switch(value: s.embedSubs, onChanged: (v) => set(() => s.embedSubs = v))),
               const Divider(),
-              row('封面放进视频里', null, Switch(value: s.embedCover, onChanged: (v) => set(() => s.embedCover = v))),
+              row('将封面嵌入视频', null, Switch(value: s.embedCover, onChanged: (v) => set(() => s.embedCover = v))),
               const Divider(),
-              row('跳过下过的视频', null,
+              row('跳过已下载的视频', null,
                   Switch(value: s.skipDownloaded, onChanged: (v) => set(() => s.skipDownloaded = v))),
               const Divider(),
               row(
-                '同时下载',
+                '同时下载任务数',
                 null,
                 TextMenu<int>(
                   value: s.concurrency,
@@ -196,7 +196,7 @@ class _GeneralState extends State<_General> {
               ),
               const Divider(),
               row(
-                '每个任务的线程',
+                '单任务线程数',
                 null,
                 TextMenu<int>(value: s.threads, items: threadOptions, onChanged: (v) => set(() => s.threads = v)),
               ),
@@ -208,7 +208,7 @@ class _GeneralState extends State<_General> {
               ),
               const Divider(),
               row(
-                '失败重试',
+                '失败重试次数',
                 null,
                 TextMenu<int>(value: s.retries, items: retryOptions, onChanged: (v) => set(() => s.retries = v)),
               ),
@@ -238,9 +238,9 @@ class _GeneralState extends State<_General> {
                     row(
                       '浏览器插件',
                       !b.running
-                          ? '本机端口 47811～47813 都被占用，插件连不上'
+                          ? '本机端口 47811～47813 均被占用，插件无法连接'
                           : b.clients.isEmpty
-                              ? '还没有配对'
+                              ? '尚未配对'
                               : null,
                       TextButton(
                         onPressed: () => launchUrl(Uri.parse(
@@ -276,7 +276,7 @@ class _GeneralState extends State<_General> {
                         ? '$appVersion → 新版本 ${u.latest}'
                         : u.checking
                             ? '$appVersion，正在检查…'
-                            : u.error ?? (u.latest != null ? '$appVersion，已是最新' : appVersion),
+                            : u.error ?? (u.latest != null ? '$appVersion，已是最新版本' : appVersion),
                     u.hasUpdate
                         ? FilledButton(
                             onPressed: () => launchUrl(Uri.parse(u.downloadPage)),
@@ -294,8 +294,8 @@ class _GeneralState extends State<_General> {
               const SizedBox(height: 12),
               const Text(
                 'XHTI Fetch $appVersion，星晖科创 XHTI Tools 系列。\n'
-                '只下载你有权保存的内容；不支持 DRM 加密的内容。\n'
-                '内核均为开源软件，版权归原作者：yt-dlp、lux、gallery-dl、N_m3u8DL-RE、aria2、FFmpeg。',
+                '请仅下载您有权保存的内容；不支持受 DRM 保护的内容。\n'
+                '所用内核均为开源软件，版权归原作者所有：yt-dlp、lux、gallery-dl、N_m3u8DL-RE、aria2、FFmpeg。',
                 style: TextStyle(fontSize: 12.5, color: XColors.textMuted, height: 1.8),
               ),
               const SizedBox(height: 8),

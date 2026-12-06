@@ -27,7 +27,7 @@ const qualityOptions = <String, String>{
   '1080': '1080p 以内',
   '720': '720p 以内',
   '480': '480p 以内',
-  'audio': '只要音频',
+  'audio': '仅音频',
 };
 
 class DownloadTask {
@@ -159,7 +159,7 @@ class DownloadTask {
     if (t.status.isActive || t.status == TaskStatus.queued) {
       // 程序上次关闭时还没下完。已下载的部分大多能续传，点重试即可。
       t.status = TaskStatus.failed;
-      t.error = '程序关闭时中断，点「重试」继续';
+      t.error = '程序关闭导致下载中断，可点击「重试」继续';
     }
     if (t.status == TaskStatus.done) t.progress = 1;
     return t;

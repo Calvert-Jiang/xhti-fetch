@@ -116,7 +116,7 @@ class _ShellState extends State<Shell> {
           return AlertDialog(
             title: const Text('配对浏览器插件'),
             content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('在 ${r?.browser ?? req.browser} 的 XHTI Fetch 插件里输入：',
+              Text('请在 ${r?.browser ?? req.browser} 的 XHTI Fetch 插件中输入：',
                   style: const TextStyle(color: XColors.textMuted, fontSize: 14)),
               const SizedBox(height: 18),
               Center(

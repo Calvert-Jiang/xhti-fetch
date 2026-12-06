@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// 程序版本，和 pubspec.yaml 保持一致喵～
-const appVersion = '0.2.3';
+const appVersion = '0.2.4';
 
 const _repo = 'Calvert-Jiang/xhti-fetch';
 
@@ -29,7 +29,7 @@ class Updater extends ChangeNotifier {
     try {
       latest = await _fetchLatest();
     } catch (e) {
-      error = '查不到新版本，稍后再试';
+      error = '检查更新失败，请稍后重试';
     } finally {
       checking = false;
       notifyListeners();

@@ -167,7 +167,7 @@ class Bridge extends ChangeNotifier {
         return;
       }
       final text = await utf8.decodeStream(req).timeout(const Duration(seconds: 10));
-      if (text.length > 2 * 1024 * 1024) throw const FormatException('太大了');
+      if (text.length > 2 * 1024 * 1024) throw const FormatException('请求内容过大');
       final body = jsonDecode(text) as Map<String, dynamic>;
 
       if (path == '/pair') {
@@ -181,7 +181,7 @@ class Bridge extends ChangeNotifier {
       // 下面的都要配对过喵～
       if (client == null) {
         res.statusCode = HttpStatus.unauthorized;
-        res.write(jsonEncode({'ok': false, 'error': '还没配对', 'paired': false}));
+        res.write(jsonEncode({'ok': false, 'error': '尚未配对', 'paired': false}));
         return;
       }
       client.lastSeen = DateTime.now();
@@ -199,7 +199,7 @@ class Bridge extends ChangeNotifier {
       res.write(jsonEncode({'ok': false, 'error': e.message}));
     } catch (e) {
       res.statusCode = HttpStatus.badRequest;
-      res.write(jsonEncode({'ok': false, 'error': '请求格式不对'}));
+      res.write(jsonEncode({'ok': false, 'error': '请求格式错误'}));
     } finally {
       await res.close();
     }
@@ -226,16 +226,16 @@ class Bridge extends ChangeNotifier {
   Future<Map<String, dynamic>> _confirm(Map<String, dynamic> b) async {
     final req = pairing.value;
     if (req == null || req.id != b['id'] || req.expired) {
-      throw const FormatException('配对已失效，请重新点「配对」');
+      throw const FormatException('配对已失效，请重新配对');
     }
     final code = '${b['code'] ?? ''}'.replaceAll(RegExp(r'\D'), '');
     if (code != req.code) {
       // 最多猜 5 次，防止被一个个试出来喵～
       if (++req.attempts >= 5) {
         pairing.value = null;
-        throw const FormatException('输错太多次，请重新点「配对」');
+        throw const FormatException('错误次数过多，请重新配对');
       }
-      throw const FormatException('配对码不对');
+      throw const FormatException('配对码错误');
     }
     pairing.value = null;
     final rnd = Random.secure();
@@ -251,7 +251,7 @@ class Bridge extends ChangeNotifier {
     final url = (b['url'] as String? ?? '').trim();
     final uri = Uri.tryParse(url);
     if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) {
-      throw const FormatException('只支持 http / https 链接');
+      throw const FormatException('仅支持 http / https 链接');
     }
     final engine = b['engine'] as String?;
     final headers = <String, String>{};
@@ -284,7 +284,7 @@ class Bridge extends ChangeNotifier {
   /// 把浏览器里的登录状态存成账号：{domain, cookies:[{name,value,domain,path,secure,httpOnly,expirationDate}]}喵～
   Future<Map<String, dynamic>> _account(Map<String, dynamic> b) async {
     final domain = (b['domain'] as String? ?? '').trim().replaceFirst(RegExp(r'^\.'), '');
-    if (domain.isEmpty || !domain.contains('.')) throw const FormatException('域名不对');
+    if (domain.isEmpty || !domain.contains('.')) throw const FormatException('域名无效');
     final list = (b['cookies'] as List? ?? const []).whereType<Map>().map((c) {
       final exp = c['expirationDate'];
       return StoredCookie(
@@ -297,7 +297,7 @@ class Bridge extends ChangeNotifier {
         expires: exp is num ? exp.toInt() : null,
       );
     }).toList();
-    if (list.isEmpty) throw const FormatException('没有登录信息');
+    if (list.isEmpty) throw const FormatException('缺少登录信息');
 
     // 同一个网站已有账号就更新它，没有就新建喵～
     final existing = accounts.accounts.where((a) => a.domain == domain).toList()
@@ -308,7 +308,7 @@ class Bridge extends ChangeNotifier {
           ..savedAt = DateTime.now())
         : SiteAccount(id: newId(), name: domain, domain: domain, cookies: list);
     await accounts.upsert(acc);
-    events.add('已保存 $domain 的登录');
+    events.add('已保存 $domain 的登录信息');
     return {'ok': true, 'name': acc.name, 'count': list.length};
   }
 }

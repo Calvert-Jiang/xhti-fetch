@@ -62,6 +62,8 @@ class DownloadQueue extends ChangeNotifier {
   List<DownloadTask> addFromText(
     String text, {
     String? quality,
+    String? codec,
+    bool? playlist,
     String? engine,
     String? accountId,
   }) {
@@ -72,13 +74,15 @@ class DownloadQueue extends ChangeNotifier {
         .toList();
     return [
       for (final u in urls)
-        add(u, quality: quality, engine: engine, accountId: accountId),
+        add(u, quality: quality, codec: codec, playlist: playlist, engine: engine, accountId: accountId),
     ];
   }
 
   DownloadTask add(
     String url, {
     String? quality,
+    String? codec,
+    bool? playlist,
     String? engine,
     String? accountId,
     Map<String, String> headers = const {},
@@ -90,6 +94,8 @@ class DownloadQueue extends ChangeNotifier {
       url: url.trim(),
       outputDir: settings.downloadDir,
       quality: quality ?? settings.defaultQuality,
+      codec: codec ?? settings.codec,
+      playlist: playlist ?? settings.allowPlaylist,
       engineOverride: engine,
       accountId: accountId,
       headers: headers,
@@ -232,7 +238,7 @@ class DownloadQueue extends ChangeNotifier {
         ffmpegPath: engines.ffmpegPath,
         aria2Path: engines.pathOf('aria2'),
         proxy: settings.proxy,
-        allowPlaylist: settings.allowPlaylist,
+        allowPlaylist: t.playlist,
         extraArgs: splitArgs(rule?.extraArgs[id] ?? ''),
       );
       final ok = await _runEngine(t, engine, bin, ctx);

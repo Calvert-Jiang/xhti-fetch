@@ -6,7 +6,6 @@ import '../app_state.dart';
 import '../core/paths.dart';
 import '../core/theme.dart';
 import '../core/updater.dart';
-import '../downloader/models.dart';
 import '../main.dart';
 import 'accounts_page.dart';
 import 'common.dart';
@@ -139,19 +138,6 @@ class _GeneralState extends State<_General> {
               ),
               const Divider(),
               row(
-                '默认画质',
-                null,
-                TextMenu<String>(
-                  value: s.defaultQuality,
-                  items: qualityOptions,
-                  onChanged: (v) {
-                    s.defaultQuality = v;
-                    s.save();
-                  },
-                ),
-              ),
-              const Divider(),
-              row(
                 '同时下载',
                 null,
                 TextMenu<int>(
@@ -159,18 +145,6 @@ class _GeneralState extends State<_General> {
                   items: {for (var i = 1; i <= 6; i++) i: '$i 个'},
                   onChanged: (v) {
                     s.concurrency = v;
-                    s.save();
-                  },
-                ),
-              ),
-              const Divider(),
-              row(
-                '下载整个列表',
-                '合集、播放列表和多 P 视频全部下载',
-                Switch(
-                  value: s.allowPlaylist,
-                  onChanged: (v) {
-                    s.allowPlaylist = v;
                     s.save();
                   },
                 ),

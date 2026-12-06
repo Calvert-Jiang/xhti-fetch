@@ -39,8 +39,8 @@ EnginePlan planFor(DownloadTask t, SiteRule? rule) {
   if (t.engineOverride != null) return EnginePlan([t.engineOverride!], rule);
   if (rule != null && rule.engines.isNotEmpty) return EnginePlan(rule.engines, rule);
   var engines = defaultEnginesFor(t.url);
-  // lux 不能选画质、不能只下音频：选了这些时让 yt-dlp 排第一喵～
-  if (t.quality != 'best' && engines.first == 'lux' && engines.contains('ytdlp')) {
+  // lux 不能选画质、编码，不能只下音频：选了这些时让 yt-dlp 排第一喵～
+  if ((t.quality != 'best' || t.codec != 'h264') && engines.first == 'lux' && engines.contains('ytdlp')) {
     engines = ['ytdlp', ...engines.where((e) => e != 'ytdlp')];
   }
   return EnginePlan(engines, null);

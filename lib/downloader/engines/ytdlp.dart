@@ -55,9 +55,14 @@ class YtDlpEngine extends Engine {
       '%(title).120B [%(id)s].%(ext)s',
       '-f',
       formatFor(task.quality),
-      // 同样清晰度下优先 H.264 + AAC：Windows 自带播放器和剪辑软件对 AV1 支持不好喵～
+      // 同样清晰度下优先用户选的编码（默认 H.264：Windows 自带播放器和剪辑软件对 AV1 支持不好）喵～
       '-S',
-      'res,fps,vcodec:h264,acodec:aac',
+      switch (task.codec) {
+        'h265' => 'res,fps,vcodec:h265,acodec:aac',
+        'av1' => 'res,fps,vcodec:av01,acodec:aac',
+        'any' => 'res,fps',
+        _ => 'res,fps,vcodec:h264,acodec:aac',
+      },
     ];
     if (task.quality == 'audio') {
       args.addAll(['-x', '--audio-format', 'm4a']);

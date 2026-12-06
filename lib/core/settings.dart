@@ -13,12 +13,21 @@ class Features {
   static const bool customRules = true;
 }
 
+/// 视频编码：同样清晰度下优先哪一种喵～
+const codecOptions = {
+  'h264': 'H.264',
+  'h265': 'H.265',
+  'av1': 'AV1',
+  'any': '编码不限',
+};
+
 class AppSettings extends ChangeNotifier {
   String downloadDir = '';
   int concurrency = 2;
   String proxy = '';
   String defaultQuality = 'best';
   bool allowPlaylist = false;
+  String codec = 'h264'; // h264 / h265 / av1 / any
 
   Future<void> load() async {
     downloadDir = await AppPaths.defaultDownloadDir();
@@ -33,6 +42,7 @@ class AppSettings extends ChangeNotifier {
         proxy = m['proxy'] as String? ?? '';
         defaultQuality = m['defaultQuality'] as String? ?? 'best';
         allowPlaylist = m['allowPlaylist'] as bool? ?? false;
+        codec = codecOptions.containsKey(m['codec']) ? m['codec'] : 'h264';
       } catch (_) {}
     }
   }
@@ -47,6 +57,7 @@ class AppSettings extends ChangeNotifier {
         'proxy': proxy,
         'defaultQuality': defaultQuality,
         'allowPlaylist': allowPlaylist,
+        'codec': codec,
       }),
     );
   }

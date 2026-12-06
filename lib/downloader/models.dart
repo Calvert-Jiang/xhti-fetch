@@ -36,6 +36,8 @@ class DownloadTask {
     required this.url,
     required this.outputDir,
     this.quality = 'best',
+    this.codec = 'h264',
+    this.playlist = false,
     this.engineOverride,
     this.accountId,
     this.headers = const {},
@@ -50,6 +52,8 @@ class DownloadTask {
   final String url;
   final String outputDir;
   final String quality;
+  final String codec; // h264 / h265 / av1 / any
+  final bool playlist; // 合集、播放列表全部下载
 
   /// 指定内核；为空则自动选择并在失败时换下一个。
   final String? engineOverride;
@@ -99,6 +103,8 @@ class DownloadTask {
         'url': url,
         'outputDir': outputDir,
         'quality': quality,
+        'codec': codec,
+        'playlist': playlist,
         'engineOverride': engineOverride,
         'accountId': accountId,
         'headers': headers,
@@ -119,6 +125,8 @@ class DownloadTask {
       url: m['url'],
       outputDir: m['outputDir'],
       quality: m['quality'] ?? 'best',
+      codec: m['codec'] ?? 'h264',
+      playlist: m['playlist'] == true,
       engineOverride: m['engineOverride'],
       accountId: m['accountId'],
       headers: Map<String, String>.from(m['headers'] ?? const {}),

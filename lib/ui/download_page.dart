@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_state.dart';
+import '../core/settings.dart';
 import '../core/theme.dart';
 import '../downloader/models.dart';
 import '../main.dart';
@@ -19,7 +20,6 @@ class DownloadPage extends StatefulWidget {
 class _DownloadPageState extends State<DownloadPage> {
   final _input = TextEditingController();
   final _focus = FocusNode();
-  String _quality = App.settings.defaultQuality;
   String _account = 'auto';
   _Filter _filter = _Filter.all;
 
@@ -60,7 +60,6 @@ class _DownloadPageState extends State<DownloadPage> {
     }
     final added = App.queue.addFromText(
       src,
-      quality: _quality,
       accountId: _account == 'auto' ? null : _account,
     );
     if (added.isEmpty) {
@@ -205,19 +204,37 @@ class _DownloadPageState extends State<DownloadPage> {
     );
   }
 
-  /// 画质、账号用安静的文字菜单，不占地方喵～
+  /// 画质、编码、列表、账号用安静的文字菜单，不占地方；选过的会记住喵～
   Widget _options() {
+    final s = App.settings;
+    void set(VoidCallback f) {
+      f();
+      s.save();
+    }
+
     return ListenableBuilder(
-      listenable: Listenable.merge([App.accounts, App.settings]),
+      listenable: Listenable.merge([App.accounts, s]),
       builder: (context, _) => Wrap(
-        spacing: 14,
+        spacing: 6,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           TextMenu<String>(
             icon: Icons.high_quality_outlined,
-            value: _quality,
+            value: s.defaultQuality,
             items: qualityOptions,
-            onChanged: (v) => setState(() => _quality = v),
+            onChanged: (v) => set(() => s.defaultQuality = v),
+          ),
+          TextMenu<String>(
+            icon: Icons.movie_outlined,
+            value: s.codec,
+            items: codecOptions,
+            onChanged: (v) => set(() => s.codec = v),
+          ),
+          TextMenu<bool>(
+            icon: Icons.playlist_play_rounded,
+            value: s.allowPlaylist,
+            items: const {false: '只下这一个', true: '整个列表'},
+            onChanged: (v) => set(() => s.allowPlaylist = v),
           ),
           TextMenu<String>(
             icon: Icons.key_outlined,
@@ -230,9 +247,9 @@ class _DownloadPageState extends State<DownloadPage> {
             onChanged: (v) => setState(() => _account = v),
           ),
           TextButton.icon(
-            onPressed: () => openFolder(App.settings.downloadDir),
+            onPressed: () => openFolder(s.downloadDir),
             icon: const Icon(Icons.folder_outlined, size: 16),
-            label: Text(shortPath(App.settings.downloadDir), style: const TextStyle(fontSize: 12.5)),
+            label: Text(shortPath(s.downloadDir), style: const TextStyle(fontSize: 12.5)),
           ),
         ],
       ),
@@ -339,6 +356,49 @@ class _EmptyState extends StatelessWidget {
       );
 }
 
+/// 用的是哪个内核：下载中、完成后都显示；换过内核时把试过的按顺序列出来喵～
+class _EngineTag extends StatelessWidget {
+  const _EngineTag({required this.task});
+  final DownloadTask task;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = task;
+    // attempts 形如「yt-dlp：失败（…）」，取冒号前的名字喵～
+    final tried = [
+      for (final a in t.attempts)
+        if (!a.contains('未安装')) a.split('：').first,
+    ];
+    final current = t.engineUsed;
+    final chain = [
+      ...tried,
+      if (current != null && (tried.isEmpty || tried.last != current) && t.status.isActive) current,
+    ];
+    if (chain.isEmpty) return const SizedBox.shrink();
+    final failed = t.status == TaskStatus.failed;
+    return Tooltip(
+      message: t.attempts.isEmpty ? '下载内核' : t.attempts.join('\n'),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: failed ? XColors.red.withValues(alpha: .08) : XColors.bgDeep,
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: failed ? XColors.red.withValues(alpha: .3) : XColors.border),
+        ),
+        child: Text(
+          chain.join(' › '),
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.3,
+            fontWeight: FontWeight.w600,
+            color: failed ? XColors.red : XColors.navy,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 一个下载任务（一行，不加卡片边框）喵～
 class TaskRow extends StatefulWidget {
   const TaskRow({super.key, required this.task});
@@ -375,10 +435,16 @@ class _TaskRowState extends State<TaskRow> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t.displayTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: XColors.text)),
+                  Row(children: [
+                    Flexible(
+                      child: Text(t.displayTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: XColors.text)),
+                    ),
+                    const SizedBox(width: 10),
+                    _EngineTag(task: t),
+                  ]),
                   const SizedBox(height: 5),
                   _meta(t),
                   if (t.status.isActive) ...[

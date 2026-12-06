@@ -121,13 +121,12 @@ jobs:
           tar -xzf "$TMP"/*_Darwin_arm64.tar.gz -C "$TMP/lux-arm"
           tar -xzf "$TMP"/*_Darwin_x86_64.tar.gz -C "$TMP/lux-x64"
           lipo -create "$TMP/lux-arm/lux" "$TMP/lux-x64/lux" -output "$DST/lux"
-          for b in ffmpeg ffprobe; do
-            for a in arm64 x64; do
-              gh release download b6.0 -R eugeneware/ffmpeg-static -p "$b-darwin-$a.gz" -D "$TMP"
-              gunzip "$TMP/$b-darwin-$a.gz"
-            done
-            lipo -create "$TMP/$b-darwin-arm64" "$TMP/$b-darwin-x64" -output "$DST/ffmpeg/$b"
+          # 只带 ffmpeg，不带 ffprobe（通用版 119 MB；已实测 yt-dlp 合并、嵌入字幕和封面、转音频都不需要它）喵～
+          for a in arm64 x64; do
+            gh release download b6.0 -R eugeneware/ffmpeg-static -p "ffmpeg-darwin-$a.gz" -D "$TMP"
+            gunzip "$TMP/ffmpeg-darwin-$a.gz"
           done
+          lipo -create "$TMP/ffmpeg-darwin-arm64" "$TMP/ffmpeg-darwin-x64" -output "$DST/ffmpeg/ffmpeg"
           # aria2 官方不出 Mac 版，用 aria2-next（命令行和 aria2 一样），改名 aria2c 让 yt-dlp 也能直接用喵～
           gh release download -R AnInsomniacy/aria2-next -p "aria2-next-*-macos-arm64" -p "aria2-next-*-macos-x86_64" -D "$TMP"
           lipo -create "$TMP"/aria2-next-*-macos-arm64 "$TMP"/aria2-next-*-macos-x86_64 -output "$DST/aria2c"
@@ -151,7 +150,8 @@ jobs:
           mkdir dmg
           cp -R "build/macos/Build/Products/Release/XHTI Fetch.app" dmg/
           ln -s /Applications dmg/Applications
-          hdiutil create -volname "XHTI Fetch" -srcfolder dmg -ov -format UDZO \
+          # ULMO（LZMA）比默认的 UDZO 小约四分之一，macOS 10.15 起都能打开喵～
+          hdiutil create -volname "XHTI Fetch" -srcfolder dmg -ov -format ULMO \
             "XHTI-Fetch-${{ steps.ver.outputs.version }}-macos-universal.dmg"
 
       - uses: actions/upload-artifact@v4
@@ -197,7 +197,7 @@ jobs:
           mv "$TMP/lux" "$DST/lux"
           gh release download latest -R BtbN/FFmpeg-Builds -p "ffmpeg-master-latest-linux64-lgpl.tar.xz" -D "$TMP"
           tar -xJf "$TMP"/ffmpeg-master-latest-linux64-lgpl.tar.xz -C "$TMP"
-          cp "$TMP"/ffmpeg-master-latest-linux64-lgpl/bin/ffmpeg "$TMP"/ffmpeg-master-latest-linux64-lgpl/bin/ffprobe "$DST/ffmpeg/"
+          cp "$TMP"/ffmpeg-master-latest-linux64-lgpl/bin/ffmpeg "$DST/ffmpeg/"
           gh release download -R AnInsomniacy/aria2-next -p "aria2-next-*-linux-x86_64" -D "$TMP"
           mv "$TMP"/aria2-next-*-linux-x86_64 "$DST/aria2c"
           cp installer/engines-README.txt "$DST/README.txt"
@@ -228,11 +228,40 @@ jobs:
     needs: [windows, macos, linux]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
+      # 发布说明从 CHANGELOG.md 里取这一版的那一段，再附上下载表格；不用提交信息，免得带出 Co-Authored-By 喵～
+      - name: Release notes
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          awk -v v="$V" '
+            /^## / { on = ($2 == v) ; next }
+            on { print }
+          ' src/CHANGELOG.md | sed -e '/./,$!d' > notes.md
+          if [ ! -s notes.md ]; then echo "CHANGELOG.md 里没有 ## $V 这一段" >&2; exit 1; fi
+          D="https://dl.xhti.com.cn/fetch/${GITHUB_REF_NAME}"
+          {
+            echo
+            echo "## 下载"
+            echo
+            echo "| 系统 | 国内加速下载 |"
+            echo "| --- | --- |"
+            echo "| Windows 安装版 | [XHTI-Fetch-$V-windows-x64-setup.exe]($D/XHTI-Fetch-$V-windows-x64-setup.exe) |"
+            echo "| Windows 免安装版 | [XHTI-Fetch-$V-windows-x64-portable.zip]($D/XHTI-Fetch-$V-windows-x64-portable.zip) |"
+            echo "| macOS（M 芯片和 Intel 通用） | [XHTI-Fetch-$V-macos-universal.dmg]($D/XHTI-Fetch-$V-macos-universal.dmg) |"
+            echo "| Linux x64 | [XHTI-Fetch-$V-linux-x64.tar.gz]($D/XHTI-Fetch-$V-linux-x64.tar.gz) |"
+            echo "| 浏览器插件 | [XHTI-Fetch-$V-browser-extension.zip]($D/XHTI-Fetch-$V-browser-extension.zip) |"
+            echo
+            echo "已安装的用户可以在「设置 → 版本」中直接更新。"
+          } >> notes.md
+          cat notes.md
       - uses: softprops/action-gh-release@v2
         with:
+          body_path: notes.md
           files: |
             *.zip
             *.exe

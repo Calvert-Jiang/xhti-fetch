@@ -10,6 +10,7 @@ import '../core/updater.dart';
 import '../main.dart';
 import 'accounts_page.dart';
 import 'common.dart';
+import 'update_dialog.dart';
 import 'engines_page.dart';
 import 'rules_page.dart';
 
@@ -273,14 +274,14 @@ class _GeneralState extends State<_General> {
                   return row(
                     '版本',
                     u.hasUpdate
-                        ? '$appVersion → 新版本 ${u.latest}'
+                        ? '$appVersion，有新版本'
                         : u.checking
                             ? '$appVersion，正在检查…'
                             : u.error ?? (u.latest != null ? '$appVersion，已是最新版本' : appVersion),
                     u.hasUpdate
                         ? FilledButton(
-                            onPressed: () => launchUrl(Uri.parse(u.downloadPage)),
-                            child: const Text('下载新版本'),
+                            onPressed: () => showUpdateDialog(context),
+                            child: Text('更新到 ${u.latest}'),
                           )
                         : OutlinedButton(
                             onPressed: u.checking ? null : u.check,

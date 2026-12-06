@@ -11,7 +11,9 @@
 - [ ] 可选：注册 `xhti-fetch://` 链接，没装插件时也能从网页一键唤起
 - [ ] 在真实的 Windows 电脑上完整测一遍：安装、内置浏览器登录 B站、嗅探、自带内核能不能直接用
 
-- [ ] Mac dmg 有 195 MB（解压后 403 MB），ffmpeg 和 ffprobe 的通用版各 119 MB 是大头；可考虑精简编译的 ffmpeg，或分别出 Intel / M 芯片两个 dmg
+- [ ] Mac 安装包继续瘦身：v0.2.7 已去掉 ffprobe、dmg 改 ULMO；剩下 ffmpeg 通用版 119 MB 仍是大头，可考虑精简编译的 ffmpeg，或分别出 Intel / M 芯片两个 dmg
+- [ ] YouTube：新版 yt-dlp 需要 JavaScript 运行环境（deno）才能拿到全部清晰度，没有时会警告「some formats may be missing」；考虑安装包自带 deno 或一键安装
+- [ ] 应用内更新：Windows 安装版 / 免安装版、Linux 的更新脚本还没在真机上走过
 - [ ] 安装包瘦身：v0.1.1 有 95 MB，大头是 ffmpeg 的 avcodec（95 MB 未压缩）；已去掉 ffplay，可考虑只带精简编译的 ffmpeg
 
 - [ ] 用户反馈 Windows 版很卡：v0.2.0 已做了几处可能原因的修正（见已完成），要在真实 Windows 上确认还卡不卡；还卡的话看任务管理器里是哪个进程占用
@@ -38,6 +40,8 @@
 - [ ] 背古诗文（像百词斩那样）——单独的新项目，XHTI Tools 系列
 
 ## 已完成
+
+- [x] 2026-12-06 v0.2.7：应用内更新（版本信息和安装包走 dl.xhti.com.cn，不通时退回 GitHub；下完重启安装，Mac 已实测）；发布说明改从 CHANGELOG.md 生成，不再显示提交信息；Mac / Linux 安装包去掉 ffprobe，dmg 改 ULMO 压缩
 
 - [x] 2026-12-06 v0.2.6：实测 GitHub 打包的 Mac dmg（自带的 yt-dlp、lux、aria2-next、ffmpeg 都能运行，全套自带内核下载 B站成功）；修复以前在「内核」页装过的旧版内核一直挡住安装包自带的新版（现在两个都在时用版本新的）；README 补上 macOS 15 首次打开的方法
 

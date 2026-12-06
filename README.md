@@ -44,7 +44,10 @@ XHTI Fetch 本身不解析网站，真正下载的是下面这些开源程序；
 | Linux（x64） | `-linux-x64.tar.gz`，解压后运行 `xhti_fetch` | yt-dlp、lux、aria2-next、ffmpeg |
 
 - Windows 安装后桌面和开始菜单里都有「XHTI Fetch」。
-- macOS 版没有付费签名，第一次打开时右键点程序 →「打开」→ 再点「打开」；如果提示「已损坏」，在终端运行 `xattr -cr "/Applications/XHTI Fetch.app"`。
+- macOS 版没有付费签名，把程序拖进「应用程序」后，第一次打开会提示无法验证开发者：
+  - macOS 15 及以上：先双击一次，点「完成」，再到「系统设置 → 隐私与安全性」，在页面下方点「仍要打开」。
+  - macOS 14 及以下：右键点程序 →「打开」→ 再点「打开」。
+  - 如果提示「已损坏」，在终端运行 `xattr -cr "/Applications/XHTI Fetch.app"`。
 - Linux 版暂时没有内置浏览器（可以用浏览器插件同步登录）。
 - 程序会自己检查新版本，有新版时「设置」图标上会出现小红点。
 

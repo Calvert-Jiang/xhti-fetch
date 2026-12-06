@@ -11,6 +11,7 @@
 - [ ] 可选：注册 `xhti-fetch://` 链接，没装插件时也能从网页一键唤起
 - [ ] 在真实的 Windows 电脑上完整测一遍：安装、内置浏览器登录 B站、嗅探、自带内核能不能直接用
 
+- [ ] Mac dmg 有 195 MB（解压后 403 MB），ffmpeg 和 ffprobe 的通用版各 119 MB 是大头；可考虑精简编译的 ffmpeg，或分别出 Intel / M 芯片两个 dmg
 - [ ] 安装包瘦身：v0.1.1 有 95 MB，大头是 ffmpeg 的 avcodec（95 MB 未压缩）；已去掉 ffplay，可考虑只带精简编译的 ffmpeg
 
 - [ ] 用户反馈 Windows 版很卡：v0.2.0 已做了几处可能原因的修正（见已完成），要在真实 Windows 上确认还卡不卡；还卡的话看任务管理器里是哪个进程占用
@@ -20,7 +21,7 @@
 
 ## 待验证
 
-- [ ] macOS dmg、Linux 压缩包第一次由 GitHub Actions 打包，下载下来实际跑一遍
+- [ ] Linux 压缩包下载下来实际跑一遍（macOS dmg 已在 2026-12-06 实测通过，Apple 芯片那一半只确认了文件里带着 arm64，没在 M 芯片上跑过）
 
 - [ ] N_m3u8DL-RE 的进度显示（还没用真实 m3u8 测过）
 - [ ] gallery-dl 下图集（Intel Mac 没有官方包，要 `pip3 install -U gallery-dl`；Windows 自带安装）
@@ -37,6 +38,8 @@
 - [ ] 背古诗文（像百词斩那样）——单独的新项目，XHTI Tools 系列
 
 ## 已完成
+
+- [x] 2026-12-06 v0.2.6：实测 GitHub 打包的 Mac dmg（自带的 yt-dlp、lux、aria2-next、ffmpeg 都能运行，全套自带内核下载 B站成功）；修复以前在「内核」页装过的旧版内核一直挡住安装包自带的新版（现在两个都在时用版本新的）；README 补上 macOS 15 首次打开的方法
 
 - [x] 2026-12-06 v0.2.5：B站弹幕是裸 deflate 压缩，aria2 任何设置都解不开；改成视频仍用 aria2 多线程下载，下完后由 yt-dlp 单独补下弹幕（不带下载记录，避免被当成已下载跳过）
 

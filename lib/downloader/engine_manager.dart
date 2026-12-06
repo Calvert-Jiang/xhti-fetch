@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../core/paths.dart';
+import '../core/updater.dart';
 import 'engines/engine.dart';
 import 'engines/others.dart';
 import 'engines/ytdlp.dart';
@@ -84,19 +85,19 @@ class EngineManager extends ChangeNotifier {
     return dirs;
   }
 
-  String? _locate(String binaryName, List<String> altNames) {
-    final managed = File(p.join(AppPaths.engines.path, _exe(binaryName)));
-    if (managed.existsSync()) return managed.path;
-    final managedInDir =
-        File(p.join(AppPaths.engines.path, binaryName, _exe(binaryName)));
-    if (managedInDir.existsSync()) return managedInDir.path;
-    // 安装包自带的内核（用户点「更新」后会装到上面的数据目录，优先用新的）喵～
+  /// 在某个目录里找 name 或 name/name 喵～
+  static String? _inDir(String dir, String binaryName) {
     for (final f in [
-      File(p.join(bundledEnginesDir, _exe(binaryName))),
-      File(p.join(bundledEnginesDir, binaryName, _exe(binaryName))),
+      File(p.join(dir, _exe(binaryName))),
+      File(p.join(dir, binaryName, _exe(binaryName))),
     ]) {
       if (f.existsSync()) return f.path;
     }
+    return null;
+  }
+
+  /// 系统里装的（Homebrew、pip、PATH）喵～
+  String? _locateSystem(String binaryName, List<String> altNames) {
     for (final dir in _searchDirs) {
       for (final n in [binaryName, ...altNames]) {
         final f = File(p.join(dir, _exe(n)));
@@ -145,29 +146,45 @@ class EngineManager extends ChangeNotifier {
 
   Future<void> _check(String id, String bin, List<String> alt, List<String> vArgs) async {
     final s = status[id]!;
-    s.path = _locate(bin, alt);
-    s.managed = s.path != null && p.isWithin(AppPaths.engines.path, s.path!);
-    s.bundled = s.path != null && p.isWithin(bundledEnginesDir, s.path!);
-    s.version = null;
-    if (s.path == null) return;
-    final stat = File(s.path!).statSync();
-    final sig = '${stat.size}:${stat.modified.millisecondsSinceEpoch}';
-    final hit = _cache[s.path!];
-    if (hit is Map && hit['sig'] == sig && hit['version'] is String) {
-      s.version = hit['version'];
-      return;
+    // 数据目录（用户点过「安装 / 更新」）和安装包自带的都在时，用版本新的那个；
+    // 不然以前装过的旧版会一直挡住新安装包带的新版喵～
+    final managed = _inDir(AppPaths.engines.path, bin);
+    final bundled = _inDir(bundledEnginesDir, bin);
+    String? path;
+    String? version;
+    if (managed != null && bundled != null) {
+      final vm = await _versionOf(id, managed, vArgs);
+      final vb = await _versionOf(id, bundled, vArgs);
+      final useBundled = vm == null || (vb != null && compareVersions(vb, vm) > 0);
+      path = useBundled ? bundled : managed;
+      version = useBundled ? vb : vm;
+    } else {
+      path = managed ?? bundled ?? _locateSystem(bin, alt);
+      if (path != null) version = await _versionOf(id, path, vArgs);
     }
+    s.path = path;
+    s.managed = path != null && p.isWithin(AppPaths.engines.path, path);
+    s.bundled = path != null && p.isWithin(bundledEnginesDir, path);
+    s.version = path == null ? null : (version ?? '无法运行');
+  }
+
+  /// 读版本号（按文件大小和修改时间缓存，不用每次都运行）；运行不了返回 null 喵～
+  Future<String?> _versionOf(String id, String path, List<String> vArgs) async {
+    final stat = File(path).statSync();
+    final sig = '${stat.size}:${stat.modified.millisecondsSinceEpoch}';
+    final hit = _cache[path];
+    if (hit is Map && hit['sig'] == sig && hit['version'] is String) return hit['version'] as String;
     try {
-      final r = await Process.run(s.path!, vArgs,
+      final r = await Process.run(path, vArgs,
               stdoutEncoding: const Utf8Codec(allowMalformed: true),
               stderrEncoding: const Utf8Codec(allowMalformed: true))
           .timeout(const Duration(seconds: 20));
-      final out = '${r.stdout}\n${r.stderr}'.trim();
-      s.version = _shortVersion(id, out);
-      _cache[s.path!] = {'sig': sig, 'version': s.version};
-    } catch (e) {
-      s.version = '无法运行';
-      _cache.remove(s.path!);
+      final v = _shortVersion(id, '${r.stdout}\n${r.stderr}'.trim());
+      _cache[path] = {'sig': sig, 'version': v};
+      return v;
+    } catch (_) {
+      _cache.remove(path);
+      return null;
     }
   }
 

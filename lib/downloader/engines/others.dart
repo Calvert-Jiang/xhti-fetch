@@ -35,13 +35,20 @@ class LuxEngine extends Engine {
   @override
   List<String> buildArgs(DownloadTask task, EngineContext ctx) {
     // lux 自带多线程（-m），比交给 aria2 RPC 好：能看到进度，B站音视频也会自动合并喵～
-    final args = <String>['-o', ctx.outputDir, '-m', '-n', '16'];
+    final prefs = ctx.prefs;
+    final args = <String>['-o', ctx.outputDir, '-m', '-n', '${prefs.threads}', '--retry', '${prefs.retries}'];
+    if (task.subs || task.danmaku) args.add('-C');
+    if (task.quality == 'audio') args.add('--audio-only');
     if (ctx.cookieHeader != null) args.addAll(['-c', ctx.cookieHeader!]);
     final referer = headerValue(task.headers, 'referer');
     if (referer.isNotEmpty) args.addAll(['-r', referer]);
     final ua = headerValue(task.headers, 'user-agent');
     if (ua.isNotEmpty) args.addAll(['-u', ua]);
-    if (ctx.allowPlaylist) args.add('-p');
+    if (ctx.allowPlaylist) {
+      args.add('-p');
+      // lux 的集数写法和 yt-dlp 一样：1-10、3,5,8 喵～
+      if (task.playlistItems.isNotEmpty) args.addAll(['--items', task.playlistItems]);
+    }
     args.addAll(ctx.extraArgs);
     args.add(task.url);
     return args;
@@ -95,7 +102,8 @@ class GalleryDlEngine extends Engine {
 
   @override
   List<String> buildArgs(DownloadTask task, EngineContext ctx) {
-    final args = <String>['-d', ctx.outputDir];
+    final args = <String>['-d', ctx.outputDir, '-R', '${ctx.prefs.retries}'];
+    if (ctx.prefs.rateLimit.isNotEmpty) args.addAll(['-r', ctx.prefs.rateLimit]);
     if (ctx.cookieFile != null) args.addAll(['--cookies', ctx.cookieFile!]);
     if (ctx.proxy != null && ctx.proxy!.isNotEmpty) {
       args.addAll(['--proxy', ctx.proxy!]);
@@ -165,8 +173,13 @@ class M3u8Engine extends Engine {
       '--no-log',
       '--no-ansi-color',
       '-M',
-      'format=mp4',
+      'format=${ctx.prefs.container}',
+      '--thread-count',
+      '${ctx.prefs.threads}',
+      '--download-retry-count',
+      '${ctx.prefs.retries}',
     ];
+    if (ctx.prefs.rateLimit.isNotEmpty) args.addAll(['-R', ctx.prefs.rateLimit]);
     if (ctx.ffmpegPath != null) {
       args.addAll(['--ffmpeg-binary-path', ctx.ffmpegPath!]);
     }
@@ -230,11 +243,12 @@ class Aria2Engine extends Engine {
       '-d',
       ctx.outputDir,
       '-x',
-      '8',
+      '${ctx.prefs.threads > 16 ? 16 : ctx.prefs.threads}',
       '-s',
-      '8',
+      '${ctx.prefs.threads}',
       '-k',
       '1M',
+      '--max-tries=${ctx.prefs.retries}',
       '-c',
       '--file-allocation=none',
       '--summary-interval=1',
@@ -242,6 +256,7 @@ class Aria2Engine extends Engine {
       '--enable-color=false',
       '--auto-file-renaming=true',
     ];
+    if (ctx.prefs.rateLimit.isNotEmpty) args.add('--max-download-limit=${ctx.prefs.rateLimit}');
     if (task.title != null && task.title!.trim().isNotEmpty) {
       args.addAll(['-o', safeFileName(task.title!) + (_ext(task.url) ?? '')]);
     }

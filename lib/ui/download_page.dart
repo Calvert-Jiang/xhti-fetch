@@ -19,6 +19,7 @@ class DownloadPage extends StatefulWidget {
 
 class _DownloadPageState extends State<DownloadPage> {
   final _input = TextEditingController();
+  final _items = TextEditingController(); // 整个列表时下哪几集喵～
   final _focus = FocusNode();
   String _account = 'auto';
   _Filter _filter = _Filter.all;
@@ -60,6 +61,7 @@ class _DownloadPageState extends State<DownloadPage> {
     }
     final added = App.queue.addFromText(
       src,
+      playlistItems: App.settings.allowPlaylist ? _items.text : '',
       accountId: _account == 'auto' ? null : _account,
     );
     if (added.isEmpty) {
@@ -235,6 +237,36 @@ class _DownloadPageState extends State<DownloadPage> {
             value: s.allowPlaylist,
             items: const {false: '只下这一个', true: '整个列表'},
             onChanged: (v) => set(() => s.allowPlaylist = v),
+          ),
+          if (s.allowPlaylist)
+            SizedBox(
+              width: 116,
+              height: 30,
+              child: TextField(
+                controller: _items,
+                style: const TextStyle(fontSize: 12.5),
+                decoration: const InputDecoration(
+                  hintText: '全部集数',
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                ),
+                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9,\-: ]'))],
+              ),
+            ),
+          CheckMenu(
+            icon: Icons.closed_caption_outlined,
+            emptyLabel: '不要字幕和封面',
+            items: {'字幕': s.wantSubs, '弹幕': s.wantDanmaku, '封面': s.wantCover},
+            onChanged: (name, v) => set(() {
+              switch (name) {
+                case '字幕':
+                  s.wantSubs = v;
+                case '弹幕':
+                  s.wantDanmaku = v;
+                case '封面':
+                  s.wantCover = v;
+              }
+            }),
           ),
           TextMenu<String>(
             icon: Icons.key_outlined,

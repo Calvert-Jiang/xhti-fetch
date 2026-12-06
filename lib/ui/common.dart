@@ -85,6 +85,53 @@ class TextMenu<T> extends StatelessWidget {
   }
 }
 
+/// 可以多选的文字菜单：点一项勾上或取消，菜单不关喵～
+class CheckMenu extends StatelessWidget {
+  const CheckMenu({
+    super.key,
+    required this.items,
+    required this.onChanged,
+    required this.emptyLabel,
+    this.icon,
+  });
+
+  /// 名字 → 是否勾选喵～
+  final Map<String, bool> items;
+  final void Function(String name, bool value) onChanged;
+  final String emptyLabel;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final on = [for (final e in items.entries) if (e.value) e.key];
+    return MenuAnchor(
+      alignmentOffset: const Offset(0, 4),
+      menuChildren: [
+        for (final e in items.entries)
+          CheckboxMenuButton(
+            value: e.value,
+            closeOnActivate: false,
+            onChanged: (v) => onChanged(e.key, v ?? false),
+            child: Padding(padding: const EdgeInsets.only(right: 12), child: Text(e.key)),
+          ),
+      ],
+      builder: (context, c, _) => InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => c.isOpen ? c.close() : c.open(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[Icon(icon, size: 16, color: XColors.textMuted), const SizedBox(width: 6)],
+            Text(on.isEmpty ? emptyLabel : on.join('、'),
+                style: const TextStyle(fontSize: 12.5, color: XColors.textMuted)),
+            const Icon(Icons.expand_more_rounded, size: 16, color: XColors.dim),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 /// 路径太长时只显示最后两级喵～
 String shortPath(String path) {
   final parts = path.split(RegExp(r'[\\/]')).where((s) => s.isNotEmpty).toList();

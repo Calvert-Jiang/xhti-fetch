@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../app_state.dart';
 import '../core/paths.dart';
+import '../core/settings.dart';
 import '../core/theme.dart';
 import '../core/updater.dart';
 import '../main.dart';
@@ -93,6 +94,11 @@ class _GeneralState extends State<_General> {
   @override
   Widget build(BuildContext context) {
     final s = App.settings;
+    void set(VoidCallback f) {
+      f();
+      s.save();
+    }
+
     Widget row(String title, String? sub, Widget trailing) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(children: [
@@ -138,6 +144,45 @@ class _GeneralState extends State<_General> {
               ),
               const Divider(),
               row(
+                '文件名',
+                null,
+                TextMenu<String>(value: s.fileName, items: fileNameOptions, onChanged: (v) => set(() => s.fileName = v)),
+              ),
+              const Divider(),
+              row(
+                '视频格式',
+                null,
+                TextMenu<String>(value: s.container, items: containerOptions, onChanged: (v) => set(() => s.container = v)),
+              ),
+              const Divider(),
+              row(
+                '只要音频时',
+                null,
+                TextMenu<String>(
+                    value: s.audioFormat, items: audioFormatOptions, onChanged: (v) => set(() => s.audioFormat = v)),
+              ),
+              const Divider(),
+              row(
+                '音频编码',
+                null,
+                TextMenu<String>(
+                    value: s.audioCodec, items: audioCodecOptions, onChanged: (v) => set(() => s.audioCodec = v)),
+              ),
+              const Divider(),
+              row(
+                '字幕语言',
+                null,
+                TextMenu<String>(value: s.subLangs, items: subLangOptions, onChanged: (v) => set(() => s.subLangs = v)),
+              ),
+              const Divider(),
+              row('字幕放进视频里', null, Switch(value: s.embedSubs, onChanged: (v) => set(() => s.embedSubs = v))),
+              const Divider(),
+              row('封面放进视频里', null, Switch(value: s.embedCover, onChanged: (v) => set(() => s.embedCover = v))),
+              const Divider(),
+              row('跳过下过的视频', null,
+                  Switch(value: s.skipDownloaded, onChanged: (v) => set(() => s.skipDownloaded = v))),
+              const Divider(),
+              row(
                 '同时下载',
                 null,
                 TextMenu<int>(
@@ -148,6 +193,24 @@ class _GeneralState extends State<_General> {
                     s.save();
                   },
                 ),
+              ),
+              const Divider(),
+              row(
+                '每个任务的线程',
+                null,
+                TextMenu<int>(value: s.threads, items: threadOptions, onChanged: (v) => set(() => s.threads = v)),
+              ),
+              const Divider(),
+              row(
+                '限速',
+                null,
+                TextMenu<String>(value: s.rateLimit, items: rateOptions, onChanged: (v) => set(() => s.rateLimit = v)),
+              ),
+              const Divider(),
+              row(
+                '失败重试',
+                null,
+                TextMenu<int>(value: s.retries, items: retryOptions, onChanged: (v) => set(() => s.retries = v)),
               ),
               const Divider(),
               row(

@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// 程序版本，和 pubspec.yaml 保持一致喵～
-const appVersion = '0.2.2';
+const appVersion = '0.2.3';
 
 const _repo = 'Calvert-Jiang/xhti-fetch';
 

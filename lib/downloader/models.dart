@@ -38,6 +38,10 @@ class DownloadTask {
     this.quality = 'best',
     this.codec = 'h264',
     this.playlist = false,
+    this.playlistItems = '',
+    this.subs = false,
+    this.danmaku = false,
+    this.cover = false,
     this.engineOverride,
     this.accountId,
     this.headers = const {},
@@ -54,6 +58,10 @@ class DownloadTask {
   final String quality;
   final String codec; // h264 / h265 / av1 / any
   final bool playlist; // 合集、播放列表全部下载
+  final String playlistItems; // 下哪几集，比如「1-10」「3,5,8」；空 = 全部
+  final bool subs; // 字幕
+  final bool danmaku; // 弹幕（B站等）
+  final bool cover; // 封面
 
   /// 指定内核；为空则自动选择并在失败时换下一个。
   final String? engineOverride;
@@ -105,6 +113,10 @@ class DownloadTask {
         'quality': quality,
         'codec': codec,
         'playlist': playlist,
+        'playlistItems': playlistItems,
+        'subs': subs,
+        'danmaku': danmaku,
+        'cover': cover,
         'engineOverride': engineOverride,
         'accountId': accountId,
         'headers': headers,
@@ -127,6 +139,10 @@ class DownloadTask {
       quality: m['quality'] ?? 'best',
       codec: m['codec'] ?? 'h264',
       playlist: m['playlist'] == true,
+      playlistItems: m['playlistItems'] ?? '',
+      subs: m['subs'] == true,
+      danmaku: m['danmaku'] == true,
+      cover: m['cover'] == true,
       engineOverride: m['engineOverride'],
       accountId: m['accountId'],
       headers: Map<String, String>.from(m['headers'] ?? const {}),

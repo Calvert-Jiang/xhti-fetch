@@ -64,6 +64,7 @@ class DownloadQueue extends ChangeNotifier {
     String? quality,
     String? codec,
     bool? playlist,
+    String playlistItems = '',
     String? engine,
     String? accountId,
   }) {
@@ -74,7 +75,13 @@ class DownloadQueue extends ChangeNotifier {
         .toList();
     return [
       for (final u in urls)
-        add(u, quality: quality, codec: codec, playlist: playlist, engine: engine, accountId: accountId),
+        add(u,
+            quality: quality,
+            codec: codec,
+            playlist: playlist,
+            playlistItems: playlistItems,
+            engine: engine,
+            accountId: accountId),
     ];
   }
 
@@ -83,6 +90,7 @@ class DownloadQueue extends ChangeNotifier {
     String? quality,
     String? codec,
     bool? playlist,
+    String playlistItems = '',
     String? engine,
     String? accountId,
     Map<String, String> headers = const {},
@@ -96,6 +104,10 @@ class DownloadQueue extends ChangeNotifier {
       quality: quality ?? settings.defaultQuality,
       codec: codec ?? settings.codec,
       playlist: playlist ?? settings.allowPlaylist,
+      playlistItems: playlistItems.trim(),
+      subs: settings.wantSubs,
+      danmaku: settings.wantDanmaku,
+      cover: settings.wantCover,
       engineOverride: engine,
       accountId: accountId,
       headers: headers,
@@ -210,6 +222,7 @@ class DownloadQueue extends ChangeNotifier {
           tempDir: tempDir,
           ffmpegPath: engines.ffmpegPath,
           proxy: settings.proxy,
+          prefs: _prefs(),
         ),
       );
     }
@@ -239,6 +252,7 @@ class DownloadQueue extends ChangeNotifier {
         aria2Path: engines.pathOf('aria2'),
         proxy: settings.proxy,
         allowPlaylist: t.playlist,
+        prefs: _prefs(),
         extraArgs: splitArgs(rule?.extraArgs[id] ?? ''),
       );
       final ok = await _runEngine(t, engine, bin, ctx);
@@ -276,6 +290,20 @@ class DownloadQueue extends ChangeNotifier {
     notifyListeners();
     _pump();
   }
+
+  DownloadPrefs _prefs() => DownloadPrefs(
+        fileName: settings.fileName,
+        container: settings.container,
+        audioFormat: settings.audioFormat,
+        audioCodec: settings.audioCodec,
+        subLangs: settings.subLangs,
+        embedSubs: settings.embedSubs,
+        embedCover: settings.embedCover,
+        archiveFile: settings.skipDownloaded ? p.join(AppPaths.root.path, 'downloaded.txt') : null,
+        rateLimit: settings.rateLimit,
+        threads: settings.threads,
+        retries: settings.retries,
+      );
 
   /// 画面 + 声音两条地址：装了 aria2 就先多线程下到临时目录再合并，没装就让 ffmpeg 直接边读边合并喵～
   Future<bool> _runDash(DownloadTask t, EngineContext ctx) async {

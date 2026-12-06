@@ -14,6 +14,7 @@ class EngineContext {
     this.proxy,
     this.extraArgs = const [],
     this.allowPlaylist = false,
+    this.prefs = const DownloadPrefs(),
   });
 
   final String outputDir;
@@ -31,6 +32,36 @@ class EngineContext {
   final String? proxy;
   final List<String> extraArgs;
   final bool allowPlaylist;
+  final DownloadPrefs prefs;
+}
+
+/// 设置里的下载细节，传给各个内核喵～
+class DownloadPrefs {
+  const DownloadPrefs({
+    this.fileName = 'title_id',
+    this.container = 'mp4',
+    this.audioFormat = 'm4a',
+    this.audioCodec = 'aac',
+    this.subLangs = 'zh',
+    this.embedSubs = true,
+    this.embedCover = true,
+    this.archiveFile,
+    this.rateLimit = '',
+    this.threads = 8,
+    this.retries = 10,
+  });
+
+  final String fileName; // title_id / title / uploader_title / date_title
+  final String container; // mp4 / mkv
+  final String audioFormat; // m4a / mp3 / opus / flac
+  final String audioCodec; // aac / opus / any
+  final String subLangs; // zh / zh_en / all
+  final bool embedSubs;
+  final bool embedCover;
+  final String? archiveFile; // 记下下过的视频，下次跳过；null = 不跳过
+  final String rateLimit; // '' 不限速，或 5M 这样
+  final int threads;
+  final int retries;
 }
 
 /// 内核每输出一行，解析出来的进度信息。字段为空表示这一行没有该信息。

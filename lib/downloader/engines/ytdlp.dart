@@ -32,8 +32,41 @@ class YtDlpEngine extends Engine {
         _ => 'bv*[height<=$quality]+ba/b[height<=$quality]/bv*+ba/b',
       };
 
+  static String _template(String fileName) => switch (fileName) {
+        'title' => '%(title).150B.%(ext)s',
+        'uploader_title' => '%(uploader,channel,creator|未知作者).40B - %(title).120B.%(ext)s',
+        'date_title' => '%(upload_date>%Y-%m-%d|)s %(title).120B.%(ext)s',
+        _ => '%(title).120B [%(id)s].%(ext)s',
+      };
+
+  /// 字幕语言：B站的 AI 字幕叫 ai-zh；弹幕在 yt-dlp 里是一种叫 danmaku 的「字幕」喵～
+  static String _subLangs(DownloadTask task, DownloadPrefs prefs) {
+    final langs = <String>[
+      if (task.subs)
+        ...switch (prefs.subLangs) {
+          'zh_en' => ['zh.*', 'ai-zh', 'en.*'],
+          'all' => ['all', '-live_chat', if (!task.danmaku) '-danmaku'],
+          _ => ['zh.*', 'ai-zh'],
+        },
+      if (task.danmaku && !(task.subs && prefs.subLangs == 'all')) 'danmaku',
+    ];
+    return langs.join(',');
+  }
+
   @override
   List<String> buildArgs(DownloadTask task, EngineContext ctx) {
+    final prefs = ctx.prefs;
+    final vcodec = switch (task.codec) {
+      'h265' => 'vcodec:h265',
+      'av1' => 'vcodec:av01',
+      'any' => '',
+      _ => 'vcodec:h264',
+    };
+    final acodec = switch (prefs.audioCodec) {
+      'opus' => 'acodec:opus',
+      'any' => '',
+      _ => 'acodec:aac',
+    };
     final args = <String>[
       '--ignore-config',
       '--newline',
@@ -52,37 +85,55 @@ class YtDlpEngine extends Engine {
       '-P',
       'temp:${ctx.tempDir}',
       '-o',
-      '%(title).120B [%(id)s].%(ext)s',
+      _template(prefs.fileName),
       '-f',
       formatFor(task.quality),
       // 同样清晰度下优先用户选的编码（默认 H.264：Windows 自带播放器和剪辑软件对 AV1 支持不好）喵～
       '-S',
-      switch (task.codec) {
-        'h265' => 'res,fps,vcodec:h265,acodec:aac',
-        'av1' => 'res,fps,vcodec:av01,acodec:aac',
-        'any' => 'res,fps',
-        _ => 'res,fps,vcodec:h264,acodec:aac',
-      },
+      ['res', 'fps', vcodec, acodec].where((e) => e.isNotEmpty).join(','),
+      '-R', '${prefs.retries}',
+      '--fragment-retries', '${prefs.retries}',
     ];
-    if (task.quality == 'audio') {
-      args.addAll(['-x', '--audio-format', 'm4a']);
-    } else {
-      args.addAll(['--merge-output-format', 'mp4/mkv']);
+    if (ctx.allowPlaylist && task.playlistItems.isNotEmpty) {
+      args.addAll(['-I', task.playlistItems]);
     }
+    if (task.quality == 'audio') {
+      args.addAll(['-x', '--audio-format', prefs.audioFormat, '--audio-quality', '0']);
+    } else {
+      args.addAll(['--merge-output-format', prefs.container == 'mkv' ? 'mkv' : 'mp4/mkv']);
+    }
+    // 字幕和弹幕：都另存成文件；选了「嵌入」时字幕再放进视频里（弹幕是 xml，放不进去）喵～
+    final langs = _subLangs(task, prefs);
+    if (langs.isNotEmpty) {
+      args.addAll(['--write-subs', '--sub-langs', langs]);
+      if (task.subs) args.add('--write-auto-subs');
+      // yt-dlp 会把选到的「字幕」全塞进视频，弹幕 xml 塞不进去会报错，所以下弹幕时字幕只另存喵～
+      if (task.subs && !task.danmaku && prefs.embedSubs && task.quality != 'audio') args.add('--embed-subs');
+    }
+    if (task.cover) {
+      args.addAll(prefs.embedCover
+          ? ['--embed-thumbnail', '--convert-thumbnails', 'jpg']
+          : ['--write-thumbnail', '--convert-thumbnails', 'jpg']);
+    }
+    if (prefs.rateLimit.isNotEmpty) args.addAll(['-r', prefs.rateLimit]);
+    if (prefs.archiveFile != null) args.addAll(['--download-archive', prefs.archiveFile!]);
     if (ctx.ffmpegPath != null) {
       args.addAll(['--ffmpeg-location', p.dirname(ctx.ffmpegPath!)]);
     }
+    final n = '${prefs.threads}';
     if (ctx.aria2Path != null) {
-      // 普通文件交给 aria2 多线程；m3u8 / dash 分段还是用自带的，并发 8 段喵～
+      // 普通文件交给 aria2 多线程；m3u8 / dash 分段还是用自带的喵～
+      final x = prefs.threads > 16 ? 16 : prefs.threads; // aria2 每台服务器最多 16 个连接喵～
       args.addAll([
         '--downloader', 'aria2c',
         '--downloader', 'm3u8,dash:native',
         '--downloader-args',
-        'aria2c:-x 16 -s 16 -k 1M --summary-interval=1 --console-log-level=warn --file-allocation=none',
-        '-N', '8',
+        'aria2c:-x $x -s $n -k 1M --summary-interval=1 --console-log-level=warn --file-allocation=none'
+            '${prefs.rateLimit.isEmpty ? '' : ' --max-download-limit=${prefs.rateLimit}'}',
+        '-N', n,
       ]);
     } else {
-      args.addAll(['-N', '8']);
+      args.addAll(['-N', n]);
     }
     if (ctx.cookieFile != null) args.addAll(['--cookies', ctx.cookieFile!]);
     if (ctx.proxy != null && ctx.proxy!.isNotEmpty) {
@@ -118,7 +169,9 @@ class YtDlpEngine extends Engine {
     } else if (line.startsWith('[Merger]') ||
         line.startsWith('[ExtractAudio]') ||
         line.startsWith('[VideoConvertor]') ||
-        line.startsWith('[FixupM3u8]')) {
+        line.startsWith('[FixupM3u8]') ||
+        line.startsWith('[EmbedSubtitle]') ||
+        line.startsWith('[EmbedThumbnail]')) {
       out.merging = true;
     }
   }

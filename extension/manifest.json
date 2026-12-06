@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "XHTI Fetch",
   "short_name": "XHTI Fetch",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "把网页和视频发给 XHTI Fetch 下载，并同步登录状态。",
   "homepage_url": "https://github.com/Calvert-Jiang/xhti-fetch",
   "icons": {

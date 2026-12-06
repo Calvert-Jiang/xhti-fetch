@@ -10,6 +10,7 @@ import '../core/settings.dart';
 import 'engine_manager.dart';
 import 'engines/dash.dart';
 import 'engines/engine.dart';
+import 'engines/ytdlp.dart';
 import 'models.dart';
 import 'router.dart';
 import 'stores.dart';
@@ -259,6 +260,10 @@ class DownloadQueue extends ChangeNotifier {
       );
       final ok = await _runEngine(t, engine, bin, ctx);
       if (_canceled.contains(t.id)) break;
+      if (ok && engine is YtDlpEngine && YtDlpEngine.splitDanmaku(t, ctx)) {
+        t.addLog('» 单独下载弹幕');
+        if (!await _runEngine(t, YtDlpDanmaku(), bin, ctx)) t.addLog('» 弹幕下载失败，视频已保存');
+      }
       if (ok) {
         t.attempts.add('${engine.name}：成功');
         success = true;

@@ -91,13 +91,37 @@ export function sendPage(url) {
   return post('/add', { url });
 }
 
-/** 下载嗅探到的媒体地址：带上来源页、浏览器标识和这个地址的 Cookie喵～ */
-export async function sendMedia(media) {
+/** 下载嗅探到的媒体地址：带上来源页、浏览器标识和这个地址的 Cookie喵～
+ *  audio：画面和声音分开的视频（B站等），把声音地址一起发过去，程序下完自动合并喵～ */
+export async function sendMedia(media, audio = null) {
   const headers = { Referer: media.pageUrl, 'User-Agent': navigator.userAgent };
   const cookies = await chrome.cookies.getAll({ url: media.url });
   if (cookies.length) headers.Cookie = cookies.map((c) => `${c.name}=${c.value}`).join('; ');
   const engine = media.kind === 'm3u8' || media.kind === 'mpd' ? 'm3u8' : 'aria2';
-  return post('/add', { url: media.url, title: media.pageTitle, engine, headers });
+  const title = [media.pageTitle, media.label].filter(Boolean).join(' ');
+  return post('/add', { url: media.url, title, engine, headers, audioUrl: audio?.url });
+}
+
+// B站分段流的编号：…-1-30080.m4s 里的 30080 → 1080P喵～
+const BILI_QUALITY = {
+  16: '360P', 32: '480P', 64: '720P', 74: '720P60', 80: '1080P', 112: '1080P+',
+  116: '1080P60', 120: '4K', 125: 'HDR', 126: '杜比视界', 127: '8K', 66: '720P', 77: '1080P',
+};
+const BILI_AUDIO = new Set([30216, 30232, 30280, 30250, 30251]);
+
+/** 分段流（.m4s）是画面还是声音、什么清晰度；认不出来返回 null 喵～ */
+export function dashInfo(url, contentType = '') {
+  let path = url;
+  try {
+    path = new URL(url).pathname;
+  } catch (_) {}
+  const m = /-(\d{5,6})\.m4s$/i.exec(path);
+  const id = m ? Number(m[1]) : 0;
+  if (BILI_AUDIO.has(id) || /^audio\//i.test(contentType)) return { role: 'audio' };
+  if (id >= 30000 && id < 31000) return { role: 'video', label: BILI_QUALITY[id % 1000] || '' };
+  if (id >= 100000 && id < 101000) return { role: 'video', label: '' }; // HEVC / AV1 编码喵～
+  if (/^video\//i.test(contentType)) return { role: 'video', label: '' };
+  return null;
 }
 
 /** 把这个网站的登录状态同步到程序的「账号」里喵～ */

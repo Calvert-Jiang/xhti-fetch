@@ -125,10 +125,13 @@ jobs:
             done
             lipo -create "$TMP/$b-darwin-arm64" "$TMP/$b-darwin-x64" -output "$DST/ffmpeg/$b"
           done
+          # aria2 官方不出 Mac 版，用 aria2-next（命令行和 aria2 一样），改名 aria2c 让 yt-dlp 也能直接用喵～
+          gh release download -R AnInsomniacy/aria2-next -p "aria2-next-*-macos-arm64" -p "aria2-next-*-macos-x86_64" -D "$TMP"
+          lipo -create "$TMP"/aria2-next-*-macos-arm64 "$TMP"/aria2-next-*-macos-x86_64 -output "$DST/aria2c"
           cp installer/engines-README.txt "$DST/README.txt"
-          chmod +x "$DST/yt-dlp" "$DST/lux" "$DST"/ffmpeg/*
+          chmod +x "$DST/yt-dlp" "$DST/lux" "$DST/aria2c" "$DST"/ffmpeg/*
           # 改过的程序要重新签名（自签名），不然 M 芯片的 Mac 不让运行喵～
-          for f in "$DST/yt-dlp" "$DST/lux" "$DST"/ffmpeg/*; do codesign --force --sign - "$f"; done
+          for f in "$DST/yt-dlp" "$DST/lux" "$DST/aria2c" "$DST"/ffmpeg/*; do codesign --force --sign - "$f"; done
           codesign --force --deep --sign - "$APP"
           ls -la "$DST" "$DST/ffmpeg"
 
@@ -189,8 +192,10 @@ jobs:
           gh release download latest -R BtbN/FFmpeg-Builds -p "ffmpeg-master-latest-linux64-lgpl.tar.xz" -D "$TMP"
           tar -xJf "$TMP"/ffmpeg-master-latest-linux64-lgpl.tar.xz -C "$TMP"
           cp "$TMP"/ffmpeg-master-latest-linux64-lgpl/bin/ffmpeg "$TMP"/ffmpeg-master-latest-linux64-lgpl/bin/ffprobe "$DST/ffmpeg/"
+          gh release download -R AnInsomniacy/aria2-next -p "aria2-next-*-linux-x86_64" -D "$TMP"
+          mv "$TMP"/aria2-next-*-linux-x86_64 "$DST/aria2c"
           cp installer/engines-README.txt "$DST/README.txt"
-          chmod +x "$DST/yt-dlp" "$DST/lux" "$DST"/ffmpeg/*
+          chmod +x "$DST/yt-dlp" "$DST/lux" "$DST/aria2c" "$DST"/ffmpeg/*
           ls -la "$DST" "$DST/ffmpeg"
 
       - name: Read version

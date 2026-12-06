@@ -1,5 +1,5 @@
 // 后台：记录每个标签页里出现的视频地址，提供右键菜单喵～
-import { classify, sendMedia, sendPage } from './shared.js';
+import { classify, dashInfo, sendMedia, sendPage } from './shared.js';
 
 const MAX_PER_TAB = 60;
 
@@ -12,8 +12,11 @@ async function getMedia(tabId) {
 
 async function setMedia(tabId, list) {
   await chrome.storage.session.set({ [`tab:${tabId}`]: list });
-  await updateBadge(tabId, list.length);
+  await updateBadge(tabId, visibleCount(list));
 }
+
+// 声音流不单独显示（下载画面时自动带上），角标只数能下载的行喵～
+const visibleCount = (list) => list.filter((m) => m.role !== 'audio').length;
 
 async function updateBadge(tabId, n) {
   try {
@@ -46,20 +49,25 @@ chrome.webRequest.onHeadersReceived.addListener(
         tab = await chrome.tabs.get(d.tabId);
       } catch (_) {}
       const pageUrl = tab?.url || d.initiator || '';
-      // .m4s 是画面和声音拆开的分段流（B站等），单下一段没声音或没画面；
-      // 改成列一条「整页」，交给程序解析网页，自动选画质并合并音画喵～
-      const whole = kind === '分段';
-      const key = whole ? `page:${pageUrl}` : d.url;
-      if (list.some((m) => m.key === key)) return;
-      list.unshift({
-        key,
-        url: whole ? pageUrl : d.url,
-        kind: whole ? '整页' : kind,
-        size: whole ? 0 : size,
-        pageUrl,
-        pageTitle: tab?.title || '',
-        time: Date.now(),
-      });
+      const entry = { url: d.url, kind, size, pageUrl, pageTitle: tab?.title || '', time: Date.now() };
+      if (kind === '分段') {
+        // .m4s：画面和声音是两条流（B站等）。认得出来就按清晰度列出画面，下载时自动配上声音；
+        // 认不出来就列一条「整页」，交给程序解析网页喵～
+        const info = dashInfo(d.url, header('content-type'));
+        // 分段流按范围请求，总大小在 Content-Range 的最后喵～
+        const total = Number(/\/(\d+)\s*$/.exec(header('content-range'))?.[1]) || 0;
+        if (info) {
+          Object.assign(entry, info, { kind: info.role === 'audio' ? '音频' : '视频', size: total });
+          entry.key = d.url.split('?')[0];
+        } else {
+          Object.assign(entry, { kind: '整页', url: pageUrl, size: 0 });
+          entry.key = `page:${pageUrl}`;
+        }
+      } else {
+        entry.key = d.url;
+      }
+      if (list.some((m) => m.key === entry.key)) return;
+      list.unshift(entry);
       await setMedia(d.tabId, list.slice(0, MAX_PER_TAB));
     });
   },
@@ -90,7 +98,7 @@ async function flash(tabId, ok) {
   try {
     await chrome.action.setBadgeBackgroundColor({ tabId, color: ok ? '#2E7D57' : '#B4443C' });
     await chrome.action.setBadgeText({ tabId, text: ok ? '✓' : '!' });
-    setTimeout(async () => updateBadge(tabId, (await getMedia(tabId)).length), 2000);
+    setTimeout(async () => updateBadge(tabId, visibleCount(await getMedia(tabId))), 2000);
   } catch (_) {}
 }
 

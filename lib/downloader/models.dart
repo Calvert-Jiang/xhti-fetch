@@ -39,6 +39,7 @@ class DownloadTask {
     this.engineOverride,
     this.accountId,
     this.headers = const {},
+    this.audioUrl,
     this.title,
     this.thumbnail,
     this.status = TaskStatus.queued,
@@ -58,6 +59,9 @@ class DownloadTask {
 
   /// 额外请求头（嗅探到的地址需要带 Referer / User-Agent / Cookie）。
   final Map<String, String> headers;
+
+  /// 画面和声音分开的视频：url 是画面，这里是声音，下完后合并喵～
+  final String? audioUrl;
 
   String? title;
   String? thumbnail;
@@ -98,6 +102,7 @@ class DownloadTask {
         'engineOverride': engineOverride,
         'accountId': accountId,
         'headers': headers,
+        'audioUrl': audioUrl,
         'title': title,
         'thumbnail': thumbnail,
         'status': status.name,
@@ -117,6 +122,7 @@ class DownloadTask {
       engineOverride: m['engineOverride'],
       accountId: m['accountId'],
       headers: Map<String, String>.from(m['headers'] ?? const {}),
+      audioUrl: m['audioUrl'],
       title: m['title'],
       thumbnail: m['thumbnail'],
       status: TaskStatus.values.asNameMap()[m['status']] ?? TaskStatus.failed,

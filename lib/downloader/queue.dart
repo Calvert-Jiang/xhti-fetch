@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import '../core/paths.dart';
 import '../core/settings.dart';
 import 'engine_manager.dart';
+import 'engines/dash.dart';
 import 'engines/engine.dart';
 import 'models.dart';
 import 'router.dart';
@@ -81,6 +82,7 @@ class DownloadQueue extends ChangeNotifier {
     String? engine,
     String? accountId,
     Map<String, String> headers = const {},
+    String? audioUrl,
     String? title,
   }) {
     final t = DownloadTask(
@@ -91,6 +93,7 @@ class DownloadQueue extends ChangeNotifier {
       engineOverride: engine,
       accountId: accountId,
       headers: headers,
+      audioUrl: audioUrl,
       title: title,
     );
     tasks.insert(0, t);
@@ -193,7 +196,18 @@ class DownloadQueue extends ChangeNotifier {
     Directory(t.outputDir).createSync(recursive: true);
 
     var success = false;
-    for (final id in plan.engines) {
+    if (t.audioUrl != null) {
+      success = await _runDash(
+        t,
+        EngineContext(
+          outputDir: t.outputDir,
+          tempDir: tempDir,
+          ffmpegPath: engines.ffmpegPath,
+          proxy: settings.proxy,
+        ),
+      );
+    }
+    for (final id in t.audioUrl != null ? const <String>[] : plan.engines) {
       if (_canceled.contains(t.id)) break;
       final engine = engineById(id);
       if (engine == null) continue;
@@ -255,6 +269,52 @@ class DownloadQueue extends ChangeNotifier {
     _changed(persist: true);
     notifyListeners();
     _pump();
+  }
+
+  /// 画面 + 声音两条地址：装了 aria2 就先多线程下到临时目录再合并，没装就让 ffmpeg 直接边读边合并喵～
+  Future<bool> _runDash(DownloadTask t, EngineContext ctx) async {
+    final ff = engines.ffmpegPath;
+    if (ff == null) {
+      t.attempts.add('ffmpeg：未安装');
+      t.addLog('» 合并画面和声音需要 ffmpeg，请到「内核」页面安装');
+      return false;
+    }
+    final out = uniqueOutput(t.outputDir, t.title ?? 'video', '.mp4');
+    final aria = engines.pathOf('aria2');
+    var ok = false;
+    if (aria != null) {
+      t.engineUsed = 'aria2';
+      ok = await _runEngine(t, DashAria2(), aria, ctx) &&
+          File(dashVideoPath(ctx)).existsSync() &&
+          File(dashAudioPath(ctx)).existsSync();
+      if (_canceled.contains(t.id)) return false;
+      if (ok) {
+        t.status = TaskStatus.merging;
+        t.progress = -1;
+        t.speed = '';
+        t.eta = '';
+        _changed();
+        ok = await _runEngine(t, DashFfmpeg(output: out, fromTemp: true), ff, ctx);
+      } else {
+        t.addLog('» aria2 失败，改用 ffmpeg 直接下载');
+      }
+    }
+    if (!ok && !_canceled.contains(t.id)) {
+      t.engineUsed = 'ffmpeg';
+      t.status = TaskStatus.running;
+      ok = await _runEngine(t, DashFfmpeg(output: out, fromTemp: false), ff, ctx);
+    }
+    ok = ok && File(out).existsSync() && File(out).lengthSync() > 0;
+    if (ok) {
+      t.outputFile = out;
+      t.attempts.add('${t.engineUsed}：成功');
+    } else {
+      t.attempts.add('${t.engineUsed}：失败（${_lastError(t.log).ifEmpty('地址可能已过期，回到网页刷新后再试')}）');
+      try {
+        if (File(out).existsSync()) File(out).deleteSync();
+      } catch (_) {}
+    }
+    return ok;
   }
 
   Future<bool> _runEngine(DownloadTask t, Engine engine, String bin, EngineContext ctx) async {

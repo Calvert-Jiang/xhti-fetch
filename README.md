@@ -23,12 +23,13 @@ XHTI Tools 系列的第一个工具：一个**多内核**的视频 / 图集 / �
 | 系统 | 文件 | 自带内核 |
 | --- | --- | --- |
 | Windows | `-setup.exe` 安装包，或 `-portable.zip` 免安装版 | yt-dlp、lux、aria2、ffmpeg |
-| macOS（M 芯片和 Intel 通用） | `-macos-universal.dmg` | yt-dlp、lux、ffmpeg |
-| Linux（x64） | `-linux-x64.tar.gz`，解压后运行 `xhti_fetch` | yt-dlp、lux、ffmpeg |
+| macOS（M 芯片和 Intel 通用） | `-macos-universal.dmg` | yt-dlp、lux、aria2-next、ffmpeg |
+| Linux（x64） | `-linux-x64.tar.gz`，解压后运行 `xhti_fetch` | yt-dlp、lux、aria2-next、ffmpeg |
 
 - Windows 安装后桌面和开始菜单里都有「XHTI Fetch」。
 - macOS 版没有付费签名，第一次打开时右键点程序 →「打开」→ 再点「打开」；如果提示「已损坏」，在终端运行 `xattr -cr "/Applications/XHTI Fetch.app"`。
-- Linux 版暂时没有内置浏览器（可以用浏览器插件同步登录）；aria2 用系统的软件包管理器安装。
+- Linux 版暂时没有内置浏览器（可以用浏览器插件同步登录）。
+- aria2 官方只出 Windows 版；Mac、Linux 版带的是 [aria2-next](https://github.com/AnInsomniacy/aria2-next)，用法和 aria2 一样。
 - 程序会自己检查新版本，有新版时「设置」图标上会出现小红点。
 
 ## 浏览器插件

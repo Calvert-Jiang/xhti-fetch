@@ -6,7 +6,8 @@ XHTI Fetch 自带的下载内核
 
 yt-dlp       Unlicense      https://github.com/yt-dlp/yt-dlp
 lux          MIT            https://github.com/iawia002/lux
-aria2        GPL-2.0        https://github.com/aria2/aria2  （仅 Windows 版自带）
+aria2        GPL-2.0        Windows：https://github.com/aria2/aria2
+                            macOS / Linux：aria2-next https://github.com/AnInsomniacy/aria2-next（命令行和 aria2 一样，文件名 aria2c）
 FFmpeg       https://ffmpeg.org
              Windows / Linux：LGPL-2.1，构建来自 https://github.com/BtbN/FFmpeg-Builds
              macOS：GPL-3.0，构建来自 https://github.com/eugeneware/ffmpeg-static

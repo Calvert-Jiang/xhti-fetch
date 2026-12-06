@@ -33,6 +33,27 @@ class SniffedMedia {
   final String pageTitle;
   final DateTime time = DateTime.now();
   Map<String, String> requestHeaders = {};
+
+  /// 画面和声音分开的视频（B站 .m4s）里的画面流，下载时配上最新的声音流喵～
+  bool dashVideo = false;
+  String label = '';
+}
+
+// B站分段流的编号：…-1-30080.m4s 里的 30080 → 1080P喵～
+const _biliQuality = {
+  16: '360P', 32: '480P', 64: '720P', 66: '720P', 74: '720P60', 77: '1080P', 80: '1080P',
+  112: '1080P+', 116: '1080P60', 120: '4K', 125: 'HDR', 126: '杜比视界', 127: '8K',
+};
+const _biliAudio = {30216, 30232, 30280, 30250, 30251};
+
+/// .m4s 是画面（返回清晰度）、声音（返回 'audio'），认不出来返回 null 喵～
+String? dashRole(String url) {
+  final m = RegExp(r'-(\d{5,6})\.m4s$').firstMatch(Uri.tryParse(url)?.path ?? '');
+  final id = int.tryParse(m?.group(1) ?? '') ?? 0;
+  if (_biliAudio.contains(id)) return 'audio';
+  if (id >= 30000 && id < 31000) return _biliQuality[id % 1000] ?? '';
+  if (id >= 100000 && id < 101000) return '';
+  return null;
 }
 
 final _mediaRe = RegExp(r'\.(m3u8|mpd|mp4|flv|webm|mov|mkv|m4a|mp3|aac|m4s)(?:$|[?#])', caseSensitive: false);
@@ -95,6 +116,7 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
   InAppWebViewController? _web;
   final _address = TextEditingController();
   final List<SniffedMedia> _found = [];
+  String? _dashAudio; // 最近一条声音流喵～
   final Set<String> _foundUrls = {};
   String _pageUrl = '';
   String _pageTitle = '';
@@ -135,15 +157,35 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
     if (kind == null) return;
     // .m4s 是画面和声音拆开的分段流（B站等），单下一段没声音或没画面；
     // 改成列一条「整页」，下载时解析整个网页，自动合并音画喵～
+    // 认得出来的（B站）按清晰度列出画面，下载时自动配上声音；认不出来就列「整页」交给程序解析喵～
+    String? label;
     if (kind == '分段') {
-      if (_pageUrl.isEmpty) return;
-      kind = '整页';
-      url = _pageUrl;
+      final role = dashRole(url);
+      if (role == 'audio') {
+        _dashAudio = url;
+        return;
+      }
+      if (role != null) {
+        kind = '视频';
+        label = role;
+      } else {
+        if (_pageUrl.isEmpty) return;
+        kind = '整页';
+        url = _pageUrl;
+      }
     }
-    final key = kind == '整页' ? 'page:$url' : url;
+    final key = kind == '整页'
+        ? 'page:$url'
+        : label != null
+            ? url.split('?').first
+            : url;
     if (_foundUrls.contains(key)) return;
     _foundUrls.add(key);
     final m = SniffedMedia(url, kind, _pageUrl, _pageTitle);
+    if (label != null) {
+      m.dashVideo = true;
+      m.label = label;
+    }
     if (headers != null) m.requestHeaders = headers;
     if (!mounted) return;
     setState(() {
@@ -186,6 +228,15 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
       return;
     }
     final headers = await _headersFor(m);
+    if (m.dashVideo && _dashAudio != null) {
+      App.queue.add(m.url,
+          accountId: 'none',
+          headers: headers,
+          audioUrl: _dashAudio,
+          title: [m.pageTitle.isEmpty ? 'video' : m.pageTitle, m.label].where((e) => e.isNotEmpty).join(' '));
+      if (mounted) toast(context, '已添加');
+      return;
+    }
     final engine = switch (m.kind) {
       'm3u8' || 'mpd' => 'm3u8',
       _ => App.engines.isInstalled('aria2') ? 'aria2' : 'ytdlp',
@@ -505,6 +556,7 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
                       : () => setState(() {
                             _found.clear();
                             _foundUrls.clear();
+                            _dashAudio = null;
                           }),
                   child: const Text('清空', style: TextStyle(fontSize: 12)),
                 ),
@@ -542,8 +594,8 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
                                 message: m.url,
                                 waitDuration: const Duration(milliseconds: 500),
                                 child: Text(
-                                  m.kind == '整页' && m.pageTitle.isNotEmpty
-                                      ? m.pageTitle
+                                  (m.kind == '整页' || m.dashVideo) && m.pageTitle.isNotEmpty
+                                      ? [m.label, m.pageTitle].where((e) => e.isNotEmpty).join('  ')
                                       : Uri.tryParse(m.url)?.pathSegments.lastOrNull ?? m.url,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,

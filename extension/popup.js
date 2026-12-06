@@ -69,10 +69,16 @@ async function main() {
 
   if (!tab) return;
   const key = `tab:${tab.id}`;
-  const list = (await chrome.storage.session.get(key))[key] || [];
+  const all = (await chrome.storage.session.get(key))[key] || [];
+  // 声音流配给画面一起下（取最新、最大的那条），不单独列出喵～
+  const audio = all
+    .filter((m) => m.role === 'audio')
+    .sort((a, b) => (b.size || 0) - (a.size || 0) || b.time - a.time)[0] || null;
+  const list = all.filter((m) => m.role !== 'audio');
   $('mediaHead').hidden = list.length === 0;
   const ul = $('media');
   for (const m of list) {
+    const pair = m.role === 'video' ? audio : null;
     const li = document.createElement('li');
     li.title = m.url;
 
@@ -82,16 +88,23 @@ async function main() {
 
     const name = document.createElement('span');
     name.className = 'name';
-    name.textContent = m.kind === '整页' ? m.pageTitle || shortName(m.url) : shortName(m.url);
+    name.textContent =
+      m.kind === '整页' || m.role === 'video' ? m.pageTitle || shortName(m.url) : shortName(m.url);
+    if (m.label) {
+      const q = document.createElement('span');
+      q.className = 'quality';
+      q.textContent = m.label;
+      name.prepend(q);
+    }
 
     const size = document.createElement('span');
     size.className = 'size';
-    size.textContent = formatSize(m.size);
+    size.textContent = formatSize((m.size || 0) + (pair?.size || 0));
 
     const get = document.createElement('button');
     get.className = 'get';
     get.textContent = '下载';
-    get.onclick = () => run(get, () => (m.kind === '整页' ? sendPage(m.url) : sendMedia(m)), '已添加');
+    get.onclick = () => run(get, () => (m.kind === '整页' ? sendPage(m.url) : sendMedia(m, pair)), '已添加');
 
     li.append(kind, name, size, get);
     ul.append(li);

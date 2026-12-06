@@ -115,6 +115,7 @@ li:hover { background: rgba(0, 0, 0, .035); }
 }
 .kind.page { background: #E6EAF2; color: var(--navy); }
 
+.quality { font-weight: 600; color: var(--navy); margin-right: 6px; font-variant-numeric: tabular-nums; }
 .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .size { flex: none; color: var(--dim); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 

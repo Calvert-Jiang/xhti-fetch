@@ -265,12 +265,17 @@ class Bridge extends ChangeNotifier {
       }
     }
     final title = (b['title'] as String?)?.trim();
+    // 画面和声音分开的视频，插件会把声音地址一起发来喵～
+    final audio = (b['audioUrl'] as String?)?.trim();
+    final audioUri = audio == null ? null : Uri.tryParse(audio);
+    final audioOk = audioUri != null && (audioUri.scheme == 'http' || audioUri.scheme == 'https');
     queue.add(
       url,
       engine: engine != null && engineById(engine) != null ? engine : null,
       accountId: headers.keys.any((k) => k.toLowerCase() == 'cookie') ? 'none' : null,
       headers: headers,
-      title: title == null || title.isEmpty || engine == null ? null : title,
+      audioUrl: audioOk ? audio : null,
+      title: title == null || title.isEmpty || (engine == null && !audioOk) ? null : title,
     );
     events.add('已添加');
     return {'ok': true};

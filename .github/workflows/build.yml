@@ -53,6 +53,9 @@ jobs:
           New-Item -ItemType Directory -Force "$dst/ffmpeg" | Out-Null
           Copy-Item "$ff/*" "$dst/ffmpeg/" -Exclude ffplay.exe  # 播放器用不到，省 24 MB喵～
           Copy-Item installer/engines-README.txt "$dst/README.txt"
+          # 各内核的协议原文 + XHTI Fetch 自己的 MIT 协议，随安装包一起发（GPL 要求附上协议）喵～
+          Copy-Item -Recurse installer/licenses "$dst/licenses"
+          Copy-Item LICENSE "$dst/licenses/XHTI-Fetch-MIT.txt"
           Get-ChildItem $dst -Recurse | Select-Object FullName, Length | Format-Table -AutoSize
 
       - name: Read version
@@ -129,6 +132,9 @@ jobs:
           gh release download -R AnInsomniacy/aria2-next -p "aria2-next-*-macos-arm64" -p "aria2-next-*-macos-x86_64" -D "$TMP"
           lipo -create "$TMP"/aria2-next-*-macos-arm64 "$TMP"/aria2-next-*-macos-x86_64 -output "$DST/aria2c"
           cp installer/engines-README.txt "$DST/README.txt"
+          # 各内核的协议原文 + XHTI Fetch 自己的 MIT 协议，随安装包一起发（GPL 要求附上协议）喵～
+          cp -R installer/licenses "$DST/licenses"
+          cp LICENSE "$DST/licenses/XHTI-Fetch-MIT.txt"
           chmod +x "$DST/yt-dlp" "$DST/lux" "$DST/aria2c" "$DST"/ffmpeg/*
           # 改过的程序要重新签名（自签名），不然 M 芯片的 Mac 不让运行喵～
           for f in "$DST/yt-dlp" "$DST/lux" "$DST/aria2c" "$DST"/ffmpeg/*; do codesign --force --sign - "$f"; done
@@ -195,6 +201,9 @@ jobs:
           gh release download -R AnInsomniacy/aria2-next -p "aria2-next-*-linux-x86_64" -D "$TMP"
           mv "$TMP"/aria2-next-*-linux-x86_64 "$DST/aria2c"
           cp installer/engines-README.txt "$DST/README.txt"
+          # 各内核的协议原文 + XHTI Fetch 自己的 MIT 协议，随安装包一起发（GPL 要求附上协议）喵～
+          cp -R installer/licenses "$DST/licenses"
+          cp LICENSE "$DST/licenses/XHTI-Fetch-MIT.txt"
           chmod +x "$DST/yt-dlp" "$DST/lux" "$DST/aria2c" "$DST"/ffmpeg/*
           ls -la "$DST" "$DST/ffmpeg"
 

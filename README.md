@@ -83,6 +83,13 @@ dart analyze lib
 - 登录信息（Cookie）只保存在你自己的电脑上，不会上传到任何地方。
 - 各下载内核的来源和许可见上面的「使用的内核」。
 
+## 许可
+
+XHTI Fetch 的代码用 [MIT 协议](LICENSE) 开源。
+
+- 星晖科创 / XHTI 的名字、标志和图标不在 MIT 授权范围内，改版后发布请换成自己的名字和图标。
+- 安装包里自带的下载内核各有自己的协议（见上面的「使用的内核」），协议原文在安装包 `engines/licenses` 文件夹里。
+
 ---
 
 星晖科创 XHTI · [www.xhti.com.cn](https://www.xhti.com.cn)

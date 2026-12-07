@@ -196,7 +196,7 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
     final t = App.queue.addCapture(_pageUrl, title: _pageTitle.isEmpty ? null : _pageTitle);
     setState(() => _capturing = t);
     try {
-      final f = await captureDocument(
+      final res = await captureDocument(
         web,
         title: _pageTitle,
         outDir: t.outputDir,
@@ -212,9 +212,15 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
         ..status = TaskStatus.done
         ..progress = 1
         ..speed = ''
-        ..outputFile = f.path
-        ..attempts.add('网页存 PDF：成功');
-      if (mounted) toast(context, '已保存为 PDF');
+        ..outputFile = res.file.path
+        ..attempts.add(res.partial ? '网页存 PDF：后面需要登录或付费，只存了 ${res.pages} 页' : '网页存 PDF：成功');
+      if (mounted) {
+        toast(
+            context,
+            res.partial
+                ? '这部分需要登录或付费才能查看，只保存了能免费查看的 ${res.pages} 页'
+                : '已保存为 PDF。只保存你能免费查看的部分，存下的文档仅供个人学习');
+      }
     } catch (e) {
       final canceled = App.queue.wasCanceled(t);
       t
@@ -504,14 +510,17 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
           label: const Text('保存登录'),
         ),
         const SizedBox(width: 8),
-        OutlinedButton.icon(
-          onPressed: _pageUrl.isEmpty || _capturing != null ? null : _saveAsPdf,
-          icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
-          label: Text(_capturing == null
-              ? '保存为 PDF'
-              : _capturing!.speed.isEmpty
-                  ? '正在保存…'
-                  : '正在保存 ${_capturing!.speed}'),
+        Tooltip(
+          message: '只保存你能免费查看的部分，存下的文档仅供个人学习',
+          child: OutlinedButton.icon(
+            onPressed: _pageUrl.isEmpty || _capturing != null ? null : _saveAsPdf,
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
+            label: Text(_capturing == null
+                ? '保存为 PDF'
+                : _capturing!.speed.isEmpty
+                    ? '正在保存…'
+                    : '正在保存 ${_capturing!.speed}'),
+          ),
         ),
         const SizedBox(width: 8),
         FilledButton.icon(

@@ -73,7 +73,9 @@ class _DownloadPageState extends State<DownloadPage> {
     });
     final account = _account == 'auto' ? null : _account;
     for (final u in urls) {
-      if (!App.settings.allowPlaylist) {
+      // UP 主主页本身就是一串视频，不管选没选「合集」都先列出来喵～
+      final space = u.contains('space.bilibili.com/');
+      if (!App.settings.allowPlaylist && !space) {
         App.queue.add(u, accountId: account);
         continue;
       }
@@ -81,6 +83,12 @@ class _DownloadPageState extends State<DownloadPage> {
       final pick = await pickPlaylist(context, u);
       if (!mounted) return;
       if (pick == null) continue;
+      if (pick.urls != null) {
+        for (final v in pick.urls!) {
+          App.queue.add(v, playlist: false, accountId: account);
+        }
+        continue;
+      }
       App.queue.add(u, playlist: pick.playlist, playlistItems: pick.items, accountId: account);
     }
   }

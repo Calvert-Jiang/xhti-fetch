@@ -7,9 +7,10 @@ import '../downloader/playlist.dart';
 
 /// 选集的结果：playlist 为 false 表示只是单个视频；items 为空表示全部喵～
 class PlaylistPick {
-  const PlaylistPick(this.playlist, this.items);
+  const PlaylistPick(this.playlist, this.items, {this.urls});
   final bool playlist;
   final String items;
+  final List<String>? urls; // UP 主主页：每个选中的视频单独一个网址喵～
 }
 
 /// 读出合集后让用户勾选要下载的视频；取消时返回 null 喵～
@@ -28,6 +29,7 @@ class _PlaylistDialogState extends State<_PlaylistDialog> {
   List<ListEntry>? _entries;
   final Set<int> _picked = {};
   int? _anchor; // 按住 Shift 连选时的起点喵～
+  int _loaded = 0, _total = 0; // UP 主视频多时显示读到哪了喵～
 
   @override
   void initState() {
@@ -36,7 +38,14 @@ class _PlaylistDialogState extends State<_PlaylistDialog> {
   }
 
   Future<void> _load() async {
-    final r = await readPlaylist(App.queue, widget.url);
+    final r = await readPlaylist(App.queue, widget.url, onProgress: (loaded, total) {
+      if (mounted) {
+        setState(() {
+          _loaded = loaded;
+          _total = total;
+        });
+      }
+    });
     if (!mounted) return;
     if (r == null) {
       // 读不出列表时交给下载内核按整个合集处理喵～
@@ -68,7 +77,13 @@ class _PlaylistDialogState extends State<_PlaylistDialog> {
   }
 
   void _submit() {
-    final all = _picked.length == _entries!.length;
+    final list = _entries!;
+    if (list.first.url != null) {
+      final urls = [for (final e in list) if (_picked.contains(e.index)) e.url!];
+      Navigator.pop(context, PlaylistPick(false, '', urls: urls));
+      return;
+    }
+    final all = _picked.length == list.length;
     Navigator.pop(context, PlaylistPick(true, all ? '' : compactItems(_picked.toList())));
   }
 
@@ -90,7 +105,8 @@ class _PlaylistDialogState extends State<_PlaylistDialog> {
           Row(children: [
             const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
             const SizedBox(width: 14),
-            Text('正在读取合集列表…', style: serif(16, weight: FontWeight.w500)),
+            Text(_total > 0 ? '正在读取视频列表 $_loaded / $_total' : '正在读取视频列表…',
+                style: serif(16, weight: FontWeight.w500)),
           ]),
           const SizedBox(height: 16),
           Align(
@@ -121,6 +137,12 @@ class _PlaylistDialogState extends State<_PlaylistDialog> {
           ),
           Text(allOn ? '取消全选' : '全选', style: const TextStyle(fontSize: 13, color: XColors.textMuted)),
           const Spacer(),
+          if (_total > list.length)
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: Text('已读取 ${list.length} / $_total',
+                  style: const TextStyle(fontSize: 12.5, color: XColors.red, fontFeatures: [FontFeature.tabularFigures()])),
+            ),
           Text('已选 ${_picked.length} / ${list.length}',
               style: const TextStyle(fontSize: 12.5, color: XColors.dim, fontFeatures: [FontFeature.tabularFigures()])),
         ]),

@@ -4,9 +4,11 @@ import 'package:flutter/services.dart';
 import '../app_state.dart';
 import '../core/settings.dart';
 import '../core/theme.dart';
+import '../downloader/doc_capture.dart';
 import '../downloader/models.dart';
 import '../downloader/queue.dart';
 import '../main.dart';
+import 'browser_page.dart';
 import 'common.dart';
 import 'playlist_dialog.dart';
 
@@ -73,6 +75,11 @@ class _DownloadPageState extends State<DownloadPage> {
     });
     final account = _account == 'auto' ? null : _account;
     for (final u in urls) {
+      // 文档网站不让程序直接请求：在内置浏览器里打开，加载完存成 PDF 喵～
+      if (docSitePattern.hasMatch(u)) {
+        BrowserPage.openDocument.value = u;
+        continue;
+      }
       // UP 主主页本身就是一串视频，不管选没选「合集」都先列出来喵～
       final space = u.contains('space.bilibili.com/');
       if (!App.settings.allowPlaylist && !space) {

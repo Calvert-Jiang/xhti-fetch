@@ -124,8 +124,42 @@ class DownloadQueue extends ChangeNotifier {
     return t;
   }
 
+  /// 文档网页存 PDF 的任务：由内置浏览器来做，这里只记一笔、显示进度喵～
+  DownloadTask addCapture(String url, {String? title}) {
+    final t = DownloadTask(
+      id: newId(),
+      url: url,
+      outputDir: settings.downloadDir,
+      engineOverride: captureEngine,
+      title: title,
+      status: TaskStatus.running,
+    )..engineUsed = '网页存 PDF';
+    tasks.insert(0, t);
+    _changed(persist: true);
+    return t;
+  }
+
+  static const captureEngine = 'pdf';
+
+  /// 存 PDF 的任务要重试时，交给内置浏览器重新打开那一页喵～
+  void Function(String url)? onCaptureRetry;
+
+  bool wasCanceled(DownloadTask t) => _canceled.contains(t.id);
+
+  /// 存 PDF 的进度变了，刷新界面；结束时顺便存盘喵～
+  void captureChanged(DownloadTask t) {
+    if (!t.status.isActive) _canceled.remove(t.id);
+    _changed(persist: !t.status.isActive);
+  }
+
   void retry(DownloadTask t) {
     if (t.status.isActive) return;
+    if (t.engineOverride == captureEngine) {
+      tasks.remove(t);
+      _changed(persist: true);
+      onCaptureRetry?.call(t.url);
+      return;
+    }
     t.status = TaskStatus.queued;
     t.error = null;
     _changed(persist: true);

@@ -7,6 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../app_state.dart';
 import '../core/paths.dart';
 import '../core/theme.dart';
+import '../downloader/doc_capture.dart';
 import '../downloader/models.dart';
 import '../main.dart';
 import 'common.dart';
@@ -108,6 +109,9 @@ const _sniffScript = r'''
 class BrowserPage extends StatefulWidget {
   const BrowserPage({super.key});
 
+  /// 别的页面要存文档时把网址放这里：浏览器打开它，加载完自动存成 PDF 喵～
+  static final openDocument = ValueNotifier<String?>(null);
+
   @override
   State<BrowserPage> createState() => _BrowserPageState();
 }
@@ -133,8 +137,96 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
     'X': 'https://x.com',
   };
 
+  DownloadTask? _capturing; // 正在存 PDF 的任务喵～
+  bool _autoCapture = false;
+
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    BrowserPage.openDocument.addListener(_onOpenDocument);
+    App.queue.onCaptureRetry = (u) => BrowserPage.openDocument.value = u;
+  }
+
+  @override
+  void dispose() {
+    BrowserPage.openDocument.removeListener(_onOpenDocument);
+    super.dispose();
+  }
+
+  void _onOpenDocument() {
+    final u = BrowserPage.openDocument.value;
+    if (u == null) return;
+    BrowserPage.openDocument.value = null;
+    Shell.index.value = 1;
+    _go(u);
+    _autoCapture = true;
+    _autoSave();
+  }
+
+  /// 等文档页真正显示出来再自动保存；遇到验证码或登录页就先等着，用户通过后再存喵～
+  /// 不靠「加载完成」事件：文档网站常常一直在加载东西，那个事件可能永远等不到喵～
+  Future<void> _autoSave() async {
+    final started = DateTime.now();
+    while (_autoCapture && DateTime.now().difference(started) < const Duration(minutes: 3)) {
+      await Future.delayed(const Duration(milliseconds: 1500));
+      final c = _web;
+      if (c == null || !_autoCapture) continue;
+      bool found;
+      try {
+        found = await c.evaluateJavascript(source: hasDocPagesJs) == true;
+      } catch (_) {
+        found = false;
+      }
+      if (found) {
+        _autoCapture = false;
+        await Future.delayed(const Duration(milliseconds: 1500)); // 让阅读器把页面画完喵～
+        await _saveAsPdf();
+        return;
+      }
+    }
+  }
+
+  /// 把网页上看得到的内容存成 PDF，进度显示在下载列表里喵～
+  Future<void> _saveAsPdf() async {
+    final web = _web;
+    if (web == null || _pageUrl.isEmpty || _capturing != null) return;
+    final t = App.queue.addCapture(_pageUrl, title: _pageTitle.isEmpty ? null : _pageTitle);
+    setState(() => _capturing = t);
+    try {
+      final f = await captureDocument(
+        web,
+        title: _pageTitle,
+        outDir: t.outputDir,
+        canceled: () => App.queue.wasCanceled(t),
+        onProgress: (done, total) {
+          t.progress = total == 0 ? -1 : done / total;
+          t.speed = '$done / $total 页';
+          App.queue.captureChanged(t);
+          if (mounted) setState(() {});
+        },
+      );
+      t
+        ..status = TaskStatus.done
+        ..progress = 1
+        ..speed = ''
+        ..outputFile = f.path
+        ..attempts.add('网页存 PDF：成功');
+      if (mounted) toast(context, '已保存为 PDF');
+    } catch (e) {
+      final canceled = App.queue.wasCanceled(t);
+      t
+        ..status = canceled ? TaskStatus.canceled : TaskStatus.failed
+        ..speed = ''
+        ..error = canceled ? null : '$e'.replaceFirst('Exception: ', '')
+        ..attempts.add('网页存 PDF：${canceled ? '已取消' : '失败'}');
+    } finally {
+      App.queue.captureChanged(t);
+      if (mounted) setState(() => _capturing = null);
+    }
+  }
 
   void _go(String text) {
     var u = text.trim();
@@ -144,6 +236,7 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
           ? 'https://$u'
           : 'https://www.bing.com/search?q=${Uri.encodeQueryComponent(u)}';
     }
+    _autoCapture = false; // 自己换了网址就不再自动保存喵～
     setState(() => _started = true);
     if (_web != null) {
       _web!.loadUrl(urlRequest: URLRequest(url: WebUri(u)));
@@ -409,6 +502,16 @@ class _BrowserPageState extends State<BrowserPage> with AutomaticKeepAliveClient
           onPressed: _pageUrl.isEmpty ? null : _saveLogin,
           icon: const Icon(Icons.key_rounded, size: 16),
           label: const Text('保存登录'),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: _pageUrl.isEmpty || _capturing != null ? null : _saveAsPdf,
+          icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
+          label: Text(_capturing == null
+              ? '保存为 PDF'
+              : _capturing!.speed.isEmpty
+                  ? '正在保存…'
+                  : '正在保存 ${_capturing!.speed}'),
         ),
         const SizedBox(width: 8),
         FilledButton.icon(

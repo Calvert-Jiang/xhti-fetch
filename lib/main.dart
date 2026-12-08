@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:ui' show AppExitResponse, FontFeature;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'app_state.dart';
@@ -191,10 +190,8 @@ class _Rail extends StatelessWidget {
           SizedBox(height: titleBarInset + 18),
           Tooltip(
             message: 'XHTI Fetch · XHTI Tools 系列',
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(9),
-              child: SvgPicture.asset('assets/brand/icon_gold.svg', width: 36, height: 36),
-            ),
+            // 新图标带模糊阴影，SVG 画不出来，所以用 PNG 喵～
+            child: Image.asset('assets/brand/icon_gold.png', width: 40, height: 40, filterQuality: FilterQuality.medium),
           ),
           const SizedBox(height: 26),
           _RailButton(icon: Icons.south_rounded, label: '下载', selected: current == 0, onTap: () => Shell.index.value = 0, badge: true),

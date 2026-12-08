@@ -9,7 +9,7 @@ import 'package:path/path.dart' as p;
 import 'paths.dart';
 
 /// 程序版本，和 pubspec.yaml 保持一致喵～
-const appVersion = '0.2.10';
+const appVersion = '0.2.11';
 
 const _repo = 'Calvert-Jiang/xhti-fetch';
 const _dl = 'https://dl.xhti.com.cn/fetch';

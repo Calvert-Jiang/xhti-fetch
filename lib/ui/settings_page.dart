@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../core/updater.dart';
 import '../main.dart';
 import 'accounts_page.dart';
+import 'agreement_dialog.dart';
 import 'common.dart';
 import 'update_dialog.dart';
 import 'engines_page.dart';
@@ -306,6 +307,14 @@ class _GeneralState extends State<_General> {
                   onPressed: () => openFolder(AppPaths.root.path),
                   icon: const Icon(Icons.folder_outlined, size: 16),
                   label: const Text('打开数据目录'),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => showAgreement(context),
+                  icon: const Icon(Icons.description_outlined, size: 16),
+                  label: const Text('用户协议'),
                 ),
               ),
             ]),

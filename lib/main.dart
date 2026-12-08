@@ -10,6 +10,7 @@ import 'app_state.dart';
 import 'core/bridge.dart';
 import 'core/paths.dart';
 import 'core/theme.dart';
+import 'ui/agreement_dialog.dart';
 import 'ui/browser_page.dart';
 import 'ui/download_page.dart';
 import 'ui/settings_page.dart';
@@ -81,6 +82,11 @@ class _ShellState extends State<Shell> {
     // 插件发来下载任务时切到下载页并提示喵～
     // 插件请求配对：弹窗显示配对码，插件里输对了弹窗自己关掉喵～
     App.bridge.pairing.addListener(_onPairing);
+    // 第一次打开（或协议更新后）先确认用户协议喵～
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = navigatorKey.currentContext;
+      if (ctx != null) ensureAgreement(ctx);
+    });
     _bridgeSub = App.bridge.events.stream.listen((msg) {
       if (msg == '已添加') Shell.index.value = 0;
       messengerKey.currentState

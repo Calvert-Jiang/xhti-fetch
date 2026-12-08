@@ -60,6 +60,7 @@ class AppSettings extends ChangeNotifier {
   String rateLimit = '';
   int threads = 8;
   int retries = 10;
+  int agreedVersion = 0; // 同意过的用户协议版本，0 = 还没同意过喵～
 
   Future<void> load() async {
     downloadDir = await AppPaths.defaultDownloadDir();
@@ -90,6 +91,7 @@ class AppSettings extends ChangeNotifier {
         rateLimit = pick('rateLimit', rateOptions, '');
         threads = pick('threads', threadOptions, 8);
         retries = pick('retries', retryOptions, 10);
+        agreedVersion = (m['agreedVersion'] as num?)?.toInt() ?? 0;
       } catch (_) {}
     }
   }
@@ -119,6 +121,7 @@ class AppSettings extends ChangeNotifier {
         'rateLimit': rateLimit,
         'threads': threads,
         'retries': retries,
+        'agreedVersion': agreedVersion,
       }),
     );
   }

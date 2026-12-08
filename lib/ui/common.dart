@@ -189,3 +189,41 @@ Future<bool> confirm(BuildContext context, String title, String body, {String ok
   );
   return r ?? false;
 }
+
+/// 只认更新说明和用户协议里用到的几种写法：### 小标题、- 列表、普通段落喵～
+class SimpleMarkdown extends StatelessWidget {
+  const SimpleMarkdown(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final out = <Widget>[];
+    for (final raw in text.split('\n')) {
+      final line = raw.trimRight();
+      if (line.trim().isEmpty) continue;
+      if (line.startsWith('#')) {
+        out.add(Padding(
+          padding: EdgeInsets.only(top: out.isEmpty ? 0 : 12, bottom: 4),
+          child: Text(line.replaceFirst(RegExp(r'^#+\s*'), ''),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: XColors.text)),
+        ));
+      } else if (RegExp(r'^\s*[-*]\s').hasMatch(line)) {
+        out.add(Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 7, right: 10, left: 2),
+              child: SizedBox(width: 4, height: 4, child: DecoratedBox(decoration: BoxDecoration(color: XColors.goldDark, shape: BoxShape.circle))),
+            ),
+            Expanded(child: Text(line.replaceFirst(RegExp(r'^\s*[-*]\s+'), ''), style: _body)),
+          ]),
+        ));
+      } else {
+        out.add(Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(line, style: _body)));
+      }
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: out);
+  }
+
+  static const _body = TextStyle(fontSize: 13, height: 1.55, color: XColors.textMuted);
+}

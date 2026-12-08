@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../app_state.dart';
 import '../core/theme.dart';
 import '../core/updater.dart';
+import 'common.dart';
 
 /// 新版本窗口：版本号、更新内容、下载进度，下完重启安装喵～
 Future<void> showUpdateDialog(BuildContext context) =>
@@ -37,7 +38,7 @@ class _UpdateDialog extends StatelessWidget {
               Text('当前版本 $appVersion', style: const TextStyle(fontSize: 12.5, color: XColors.dim)),
               if (u.notes != null) ...[
                 const SizedBox(height: 18),
-                Flexible(child: SingleChildScrollView(child: _Notes(u.notes!))),
+                Flexible(child: SingleChildScrollView(child: SimpleMarkdown(u.notes!))),
               ],
               const SizedBox(height: 20),
               _footer(context, u),
@@ -114,42 +115,4 @@ class _UpdateDialog extends StatelessWidget {
         ]);
     }
   }
-}
-
-/// 只认更新说明里用到的几种写法：### 小标题、- 列表、普通段落喵～
-class _Notes extends StatelessWidget {
-  const _Notes(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final out = <Widget>[];
-    for (final raw in text.split('\n')) {
-      final line = raw.trimRight();
-      if (line.trim().isEmpty) continue;
-      if (line.startsWith('#')) {
-        out.add(Padding(
-          padding: EdgeInsets.only(top: out.isEmpty ? 0 : 12, bottom: 4),
-          child: Text(line.replaceFirst(RegExp(r'^#+\s*'), ''),
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: XColors.text)),
-        ));
-      } else if (RegExp(r'^\s*[-*]\s').hasMatch(line)) {
-        out.add(Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 7, right: 10, left: 2),
-              child: SizedBox(width: 4, height: 4, child: DecoratedBox(decoration: BoxDecoration(color: XColors.goldDark, shape: BoxShape.circle))),
-            ),
-            Expanded(child: Text(line.replaceFirst(RegExp(r'^\s*[-*]\s+'), ''), style: _body)),
-          ]),
-        ));
-      } else {
-        out.add(Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(line, style: _body)));
-      }
-    }
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: out);
-  }
-
-  static const _body = TextStyle(fontSize: 13, height: 1.55, color: XColors.textMuted);
 }

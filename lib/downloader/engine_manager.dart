@@ -34,6 +34,7 @@ class EngineStatus {
   bool bundled = false; // 安装包自带的喵～
   bool busy = false;
   String? message;
+  double? progress; // 下载中 0～1，其余时候为 null 喵～
   bool get installed => path != null;
 }
 
@@ -283,6 +284,7 @@ class EngineManager extends ChangeNotifier {
     if (s.busy) return;
     s.busy = true;
     s.message = '正在查询最新版本…';
+    s.progress = null;
     notifyListeners();
     try {
       final ReleaseSource src;
@@ -323,13 +325,18 @@ class EngineManager extends ChangeNotifier {
         final sink = file.openWrite();
         var got = 0;
         var lastPct = -1;
+        var lastUi = DateTime.now();
+        // 网速快时 1% 可能几十毫秒就跳一次，刷太快文字会糊成一团，所以最多每 200 毫秒刷一次喵～
         await for (final chunk in resp.stream) {
           sink.add(chunk);
           got += chunk.length;
           if (total > 0) {
-            final pct = got * 100 ~/ total;
-            if (pct != lastPct) {
+            final pct = (got * 100 ~/ total).clamp(0, 100).toInt();
+            final now = DateTime.now();
+            if (pct != lastPct && (now.difference(lastUi).inMilliseconds >= 200 || pct == 100)) {
               lastPct = pct;
+              lastUi = now;
+              s.progress = (got / total).clamp(0.0, 1.0).toDouble();
               s.message = '正在下载 ${json['tag_name']} … $pct%';
               notifyListeners();
             }
@@ -340,6 +347,7 @@ class EngineManager extends ChangeNotifier {
         client.close();
       }
 
+      s.progress = null;
       s.message = '正在安装…';
       notifyListeners();
 
@@ -399,6 +407,7 @@ class EngineManager extends ChangeNotifier {
     } catch (e) {
       s.message = '安装失败：$e';
     } finally {
+      s.progress = null;
       s.busy = false;
       await refresh();
     }

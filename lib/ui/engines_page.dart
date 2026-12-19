@@ -105,9 +105,28 @@ class _EngineTile extends StatelessWidget {
               if (s.message != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(s.message!,
-                      style: TextStyle(
-                          fontSize: 12, color: s.message!.contains('失败') ? XColors.red : XColors.gold)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(s.message!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: s.message!.contains('失败') ? XColors.red : XColors.gold,
+                            fontFeatures: const [FontFeature.tabularFigures()])),
+                    if (s.progress != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, right: 24),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: LinearProgressIndicator(
+                            value: s.progress,
+                            minHeight: 3,
+                            backgroundColor: XColors.goldSoft,
+                            color: XColors.goldDark,
+                          ),
+                        ),
+                      ),
+                  ]),
                 ),
               if (!s.installed && !m.canInstall(id) && hint.isNotEmpty)
                 Padding(
